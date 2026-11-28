@@ -153,8 +153,8 @@ T3 Code comes to the front after 60+ minutes away, and wake sweeps run only in i
 A VM that sleeps during a session stays asleep until `vm up`, wake.julds.com or `vms.wake`. It also wakes any VM stopped 10+ days so boat's 14-day disk retention never runs out. Until 25 Nov
 2026 it resumed every stopped VM, 54 to 118 resumes a day, each at least an hour of machine time for
 a project nobody had open. A VM that stopped longer ago wakes by name: `vm up <name>` on the Mac, or
-`https://wake.julds.com/?vm=<name>` on the phone (the page wakes nothing else by itself; the phone
-needs Tailscale on to reach a project VM). `vm` on the Mac shows and wakes them.
+`https://wake.julds.com/?vm=<name>` on the phone (the page wakes nothing else by itself; since 28 Nov 2026 every VM is on T3 Connect, so the
+page shows whether T3 answers on each VM and the phone needs no Tailscale). `vm` on the Mac shows and wakes them.
 
 The script reads the VM states from `boat list --all`, so the Mac's boat CLI must be signed in to the
 account that owns the VMs (GitHub, SomtoUgeh). From 23 to 25 Nov 2026 a Google sign-in had it in an

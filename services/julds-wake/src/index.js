@@ -61,14 +61,24 @@ async function boat(env, id, path = "", init = {}) {
   return { status: r.status, body };
 }
 
+// T3_RELAYS: "name:T3 Connect host" pairs. Every VM is on T3 Connect since 28 Nov 2026, so the page
+// checks T3 on each one, not only julds. A VM with no host listed shows "Running" without a T3 check.
+const relayFor = (env, vm) => {
+  for (const x of (env.T3_RELAYS || "").split(",")) {
+    const [name, host] = x.trim().split(":");
+    if (name === vm.name && host) return `https://${host}/.well-known/t3/environment`;
+  }
+  return null;
+};
+
 async function status(env, vm) {
   const { status: code, body } = await boat(env, vm.id);
   const sb = body.sandbox || {};
   let t3 = null;
-  // Only julds is reachable from here (T3 Connect); project VMs are on the tailnet only.
-  if (vm.id === env.SANDBOX_ID && (sb.state === "idle" || sb.state === "running")) {
+  const relay = relayFor(env, vm);
+  if (relay && (sb.state === "idle" || sb.state === "running")) {
     try {
-      const r = await fetch(env.T3_RELAY_URL, { headers: { "user-agent": "julds-wake/2" }, signal: AbortSignal.timeout(4000) });
+      const r = await fetch(relay, { headers: { "user-agent": "julds-wake/2" }, signal: AbortSignal.timeout(4000) });
       t3 = r.ok;
     } catch { t3 = false; }
   }
@@ -105,7 +115,7 @@ small{display:block;margin-top:16px;color:#666;text-align:center}
 </style></head><body><main>
 <h1>Boat VMs</h1><div id="list"></div>
 <button id="all" disabled>Wake all</button>
-<small>Project VMs sleep after 30 quiet minutes${juldsSleeps(env) ? ", julds after 90" : ""}. T3 on your phone needs Tailscale on for a project VM.</small>
+<small>Project VMs sleep after 30 quiet minutes${juldsSleeps(env) ? ", julds after 90" : ""}. T3 on your phone reaches every VM through T3 Connect, no Tailscale needed.</small>
 </main><script>
 const WAKEABLE=${JSON.stringify(WAKEABLE)};const peek=new URLSearchParams(location.search).has("peek");
 const want=new URLSearchParams(location.search).get("vm");let autoDone=false;
