@@ -23,6 +23,10 @@
     "ALLOWED_EMAILS": "work@somtougeh.com,smugeh@gmail.com",
     // "1" since 26 Nov 2026, when julds started to sleep (keep-awake-setup bx_2jd5dd8b 90). "0" turns the scheduled wakes off.
     "JULDS_SLEEPS": "1",
-    "T3_RELAY_URL": "https://prod-30d01c3c481664ad.t3coderelay.com/.well-known/t3/environment"
+    // Each VM's T3 Connect host ("name:host"), so the page can show "T3 ready" for every VM. All six use
+    // T3 Connect since 28 Nov 2026 (T3 Chat Pro raised the limit to 10). The host stays the same across
+    // restarts; a VM that is unlinked and linked again gets a new one: read it from
+    // `grep -o "managedendpoint-prod-[a-f0-9]*" ~/.t3/userdata/logs/boot-service.log | tail -1` on the VM.
+    "T3_RELAYS": "julds:prod-30d01c3c481664ad.t3coderelay.com,icb:prod-0853d77ed4629ce8.t3coderelay.com,investor-os:prod-60c49a2e0244376f.t3coderelay.com,coworkers:prod-97b9a5263bf5bd02.t3coderelay.com,erivault:prod-8eb7179deedde31b.t3coderelay.com,altschool:prod-021e8a25d966a408.t3coderelay.com"
   }
 }
