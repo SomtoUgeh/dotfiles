@@ -133,6 +133,8 @@ Before wave 1, update the pre-recon estimate with seeded units, implied hunter c
 
 A strict total-agent budget can still be exceeded by an unexpectedly large candidate set or by a material Phase 5 replacement that needs another independent verifier. If the remaining budget cannot validate every candidate, stop hunting, validate candidates in fingerprint order while the budget permits, and set `run_status: "incomplete"` plus `incomplete_reason: "validation_budget_exhausted"`. Keep each unvalidated fingerprint linked to a `candidate` ledger unit with that unresolved reason. Do not put an unvalidated candidate in `findings.json`, relabel it `needs_validation`, or report the run as complete. Phase 6 may produce a partial report only if its first section states that candidate validation is incomplete and lists the affected fingerprints and units. Never exceed a user-set strict budget silently.
 
+An agent that stops with a model safeguard error is not retried on that model: a retry spends budget and leaves the unit open. Mark its unit or candidate `blocked` with reason `model_safeguard`, and reassign it to another model family when one is configured.
+
 ## Core principles
 
 ### Require a boundary and result
