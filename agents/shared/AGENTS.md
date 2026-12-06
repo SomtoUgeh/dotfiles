@@ -1,6 +1,6 @@
 # Agent Instructions
 
-Shared behavior for Codex, Claude Code, and OpenCode. Each harness loads
+Shared behavior for Codex, Claude Code, OpenCode, and Antigravity. Each harness loads
 this file through its native instruction path. `ETHOS.md` is a reference, not
 an additional runtime prerequisite. Tool configuration belongs to each harness.
 

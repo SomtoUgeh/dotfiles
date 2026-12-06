@@ -28,9 +28,9 @@ class ExecutorV2Tests(unittest.TestCase):
         return setup(self.home, DEFAULT_CLOUD, DEFAULT_LOCAL, **kw)
 
     def test_writes_all_agents_idempotently(self):
-        self.assertEqual(len(self.run_setup(check=True)), 5)
+        self.assertEqual(len(self.run_setup(check=True)), 6)
         self.assertFalse((self.home / ".codex").exists())
-        self.assertEqual(len(self.run_setup()), 5)
+        self.assertEqual(len(self.run_setup()), 6)
         self.assertEqual(self.run_setup(), [])
         claude = json.loads((self.home / ".claude.json").read_text())["mcpServers"]
         self.assertEqual(claude["executor_v2"], {"type": "http", "url": DEFAULT_CLOUD + "?elicitation_mode=browser"})
@@ -40,6 +40,24 @@ class ExecutorV2Tests(unittest.TestCase):
         self.assertIn("MCPTool(executor_v2_local__*)", grok["permission"]["allow"])
         opencode = json5.loads((self.home / ".config/opencode/opencode.jsonc").read_text())
         self.assertEqual(opencode["mcp"]["servers"]["executor_v2"]["type"], "remote")
+        antigravity = json.loads((self.home / ".gemini/config/mcp_config.json").read_text())["mcpServers"]
+        self.assertEqual(antigravity["executor_v2"], {"url": DEFAULT_CLOUD + "?elicitation_mode=browser"})
+        self.assertEqual(antigravity["executor_v2_local"], {"url": DEFAULT_LOCAL + "?elicitation_mode=browser"})
+
+    def test_populates_empty_t3_antigravity_mcp_config_and_keeps_other_servers(self):
+        t3_cfg = self.home / ".t3/userdata/providers/antigravity/hash1/config/mcp_config.json"
+        t3_cfg.parent.mkdir(parents=True)
+        t3_cfg.write_text("")
+        changed = self.run_setup()
+        self.assertEqual(len(changed), 7)
+        self.assertEqual(self.run_setup(), [])
+        data = json.loads(t3_cfg.read_text())
+        self.assertEqual(sorted(data["mcpServers"]), ["executor_v2", "executor_v2_local"])
+        data["mcpServers"]["boat-docs"] = {"url": "https://docs.boat.dev/mcp"}
+        t3_cfg.write_text(json.dumps(data))
+        self.run_setup()
+        servers = json.loads(t3_cfg.read_text())["mcpServers"]
+        self.assertEqual(servers["boat-docs"], {"url": "https://docs.boat.dev/mcp"})
 
     def test_retire_v1_and_keep_disabled_choice(self):
         cursor = self.home / ".cursor/mcp.json"

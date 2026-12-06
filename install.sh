@@ -365,6 +365,22 @@ link_skill_folder "$HOME/.config/opencode/skills"
 # clears a broken link and recreates it correctly on its own.
 create_symlink "$AGENTS_DIR/opencode/plugins" "$HOME/.config/opencode/plugins"
 
+# Antigravity
+mkdir -p "$HOME/.gemini/config" "$HOME/.gemini/hooks"
+create_symlink "$AGENTS_DIR/antigravity/hooks/skills_index.sh" "$HOME/.gemini/hooks/skills-index.sh"
+chmod +x "$HOME/.gemini/hooks/skills-index.sh" 2>/dev/null || true
+agy_dirs=("$HOME/.gemini/config")
+for cfg in "$HOME/.t3/userdata/providers/antigravity"/*/config; do
+    [ -d "$cfg" ] || continue
+    agy_dirs+=("$cfg")
+done
+for cfg in "${agy_dirs[@]}"; do
+    create_symlink "$AGENTS_DIR/antigravity/GEMINI.md" "$cfg/GEMINI.md"
+    create_symlink "$AGENTS_DIR/shared/ETHOS.md" "$cfg/ETHOS.md"
+    create_symlink "$AGENTS_DIR/antigravity/hooks.json" "$cfg/hooks.json"
+    link_skill_folder "$cfg/skills"
+done
+
 # Claude plugins: declared once in the symlinked settings.json (enabledPlugins +
 # extraKnownMarketplaces) — the single source of truth. Claude also syncs these
 # on launch, but install them explicitly so a fresh machine is ready without a

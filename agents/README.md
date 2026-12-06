@@ -1,6 +1,6 @@
 # Agents
 
-Agent configuration for Claude Code, Codex, OpenCode, Grok Build, and Cursor.
+Agent configuration for Claude Code, Codex, OpenCode, Antigravity, Grok Build, and Cursor.
 
 ## Layout
 
@@ -10,6 +10,7 @@ Agent configuration for Claude Code, Codex, OpenCode, Grok Build, and Cursor.
   agents. `CLAUDE.md` symlinks to shared instructions.
 - `codex/`: Codex instructions, config, and TOML agents.
 - `opencode/`: OpenCode instructions, config, commands, and agents.
+- `antigravity/`: Antigravity `GEMINI.md` (symlinked to shared instructions), `hooks.json`, and `SessionStart` Executor skills index hook.
 - `executor/`: local shared MCP gateway setup, migration, verification, and recovery.
 - `skills/`: shared `SKILL.md` packages exposed at `~/.agents/skills`.
 
@@ -90,6 +91,7 @@ paths.
 - `~/.agents/skills` for Codex discovery (and as a shared agent-compatible path)
 - `~/.claude/skills` for Claude Code's native skill path
 - `~/.config/opencode/skills` for OpenCode's native skill path
+- `~/.gemini/config/skills` and `~/.t3/userdata/providers/antigravity/*/config/skills` for Antigravity (plus `~/.gemini/hooks/skills-index.sh` loading the Executor index)
 - `~/.grok/AGENTS.md` for Grok's global instructions; Grok reads skills from
   the neutral path (the cloud installer also links its native skill path)
 

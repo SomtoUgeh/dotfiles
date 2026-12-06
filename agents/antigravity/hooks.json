@@ -1,0 +1,11 @@
+{
+  "skills-index": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "~/.gemini/hooks/skills-index.sh",
+        "timeout": 10
+      }
+    ]
+  }
+}
