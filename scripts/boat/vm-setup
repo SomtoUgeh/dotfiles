@@ -412,9 +412,9 @@ stage_shell() {
 
 stage_agents() {
   [ -d "$D/.git" ] || { warn "agents: dotfiles not cloned yet; skipped"; return 0; }
-  say "agent config (skills, Claude and Codex settings)"
+  say "agent config (skills, Claude, Codex and Antigravity settings)"
   VM_SETUP=1 bash "$D/scripts/boat/link-agent-config.sh" | tail -1
-  say "Executor for Claude and Codex (all agent tools go through Executor)"
+  say "Executor for Claude, Codex and Antigravity (all agent tools go through Executor)"
   if [ -s "$HOME/.config/executor-v2/cloud.token" ]; then
     put "$HOME/.local/bin/executor-v2-mcp" <<'W' || true
 #!/bin/sh
@@ -439,6 +439,46 @@ W
     todo "Executor: no ~/.config/executor-v2/cloud.token (add the shared secret files to boat environment $BOAT_ENV)"
   fi
   claude mcp get boat-docs >/dev/null 2>&1 || claude mcp add --transport http boat-docs --scope user https://docs.boat.dev/mcp >/dev/null 2>&1 || true
+  local agy_dirs=("$HOME/.gemini/config") d
+  for d in "$HOME/.t3/userdata/providers/antigravity"/*/config; do
+    [ -d "$d" ] && agy_dirs+=("$d")
+  done
+  python3 - "$HOME/.local/bin/executor-v2-mcp" "$HOME/.local/bin/executor-v2-mac-mcp" "${agy_dirs[@]}" <<'PY'
+import json, os, sys, tempfile
+from pathlib import Path
+
+cloud_cmd, mac_cmd, *dirs = sys.argv[1:]
+for d in dirs:
+    path = Path(d) / "mcp_config.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = path.read_text() if path.exists() else ""
+    data = json.loads(raw) if raw.strip() else {}
+    servers = data.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise ValueError(f"Expected mcpServers object in {path}")
+    desired = {"boat-docs": {"url": "https://docs.boat.dev/mcp"}}
+    if os.access(cloud_cmd, os.X_OK):
+        desired["executor_v2"] = {"command": cloud_cmd, "args": []}
+    if os.access(mac_cmd, os.X_OK):
+        desired["executor_v2_local"] = {"command": mac_cmd, "args": []}
+    changed = False
+    for name, entry in desired.items():
+        prior = servers.get(name)
+        merged = dict(entry)
+        if isinstance(prior, dict):
+            for flag in ("enabled", "disabled"):
+                if flag in prior:
+                    merged[flag] = prior[flag]
+        if prior != merged:
+            servers[name] = merged
+            changed = True
+    rendered = json.dumps(data, indent=2) + "\n"
+    if changed or not path.exists() or rendered != raw:
+        with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False, encoding="utf-8") as tmp:
+            tmp.write(rendered)
+            tmp_path = Path(tmp.name)
+        os.replace(tmp_path, path)
+PY
 }
 
 # The Mac's Aside host: browser tasks started on a VM (aside exec) run in Aside on the Mac.

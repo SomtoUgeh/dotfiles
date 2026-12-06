@@ -18,11 +18,14 @@ units=$home/.config/systemd/user
 
 mkdir -p "$stubs" "$dotfiles/.git" "$dotfiles/scripts/boat" "$dotfiles/agents/shared/hooks" \
   "$home/code/personal/p3-stack/.git" "$home/code/personal/p3-stack/skills/p3one" \
-  "$skills/alpha" "$skills/boat" "$claude/boat" "$claude/synced" "$home/elsewhere/gamma"
+  "$skills/alpha" "$skills/boat" "$claude/boat" "$claude/synced" "$home/elsewhere/gamma" \
+  "$home/.t3/userdata/providers/antigravity/test-hash/config"
 ln -s ../../../p3-stack/skills/p3one "$skills/p3one"
 cp "$root/scripts/boat/link-agent-config.sh" "$dotfiles/scripts/boat/"
 cp "$root/scripts/link_skills.sh" "$root/scripts/retire_skillhub.sh" "$root/scripts/skill-fetch" "$dotfiles/scripts/"
+cp "$root/agents/shared/AGENTS.md" "$root/agents/shared/ETHOS.md" "$dotfiles/agents/shared/"
 cp "$root/agents/shared/hooks/skills_index.sh" "$dotfiles/agents/shared/hooks/"
+cp -a "$root/agents/antigravity" "$dotfiles/agents/"
 # git status and git log print nothing: a skillhub checkout counts as pushed.
 printf '%s\n' '#!/bin/sh' 'case "$*" in *rev-parse*) echo abc1234 ;; esac' >"$stubs/git"
 printf '%s\n' '#!/bin/sh' 'exit 0' >"$stubs/uv"
@@ -48,6 +51,16 @@ is_link_to "$home/.agents/skills/p3one" "$skills/p3one"
 [ -d "$claude/boat" ] && [ ! -L "$claude/boat" ] && [ -d "$claude/synced" ]
 is_link_to "$home/.local/bin/skill-fetch" "$dotfiles/scripts/skill-fetch"
 is_link_to "$home/.claude/hooks/skills-index.sh" "$dotfiles/agents/shared/hooks/skills_index.sh"
+is_link_to "$home/.gemini/hooks/skills-index.sh" "$dotfiles/agents/antigravity/hooks/skills_index.sh"
+for cfg in "$home/.gemini/config" "$home/.t3/userdata/providers/antigravity/test-hash/config"; do
+  is_link_to "$cfg/GEMINI.md" "$dotfiles/agents/antigravity/GEMINI.md"
+  is_link_to "$cfg/ETHOS.md" "$dotfiles/agents/shared/ETHOS.md"
+  is_link_to "$cfg/skills/p3one" "$skills/p3one"
+  [ ! -e "$cfg/skills/alpha" ]
+  is_link_to "$cfg/hooks.json" "$dotfiles/agents/antigravity/hooks.json"
+done
+env -i HOME="$home" PATH="$stubs:/usr/bin:/bin" bash "$home/.gemini/hooks/skills-index.sh" | \
+  jq -e '.injectSteps[0].systemMessage.systemMessage | contains("Skills (")' >/dev/null
 grep -q 'has 1 skills on disk; the others load through Executor, dotfiles abc1234' "$fixture/out"
 [ ! -e "$home/skillhub.calls" ] && [ ! -s "$fixture/err" ]
 

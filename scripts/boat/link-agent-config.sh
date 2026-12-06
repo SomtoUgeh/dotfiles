@@ -52,6 +52,14 @@ folders=("$HOME/.agents/skills" "$HOME/.claude/skills")
 for tool in "$HOME/.config/opencode" "$HOME/.grok" "$HOME/.cursor"; do
   if [ -d "$tool" ]; then folders+=("$tool/skills"); fi
 done
+agy_dirs=("$HOME/.gemini/config")
+for cfg in "$HOME/.t3/userdata/providers/antigravity"/*/config; do
+  [ -d "$cfg" ] || continue
+  agy_dirs+=("$cfg")
+done
+for cfg in "${agy_dirs[@]}"; do
+  folders+=("$cfg/skills")
+done
 skills=$(bash "$D/scripts/link_skills.sh" "$A" "${folders[@]}" | tail -n 1)
 skills=${skills#link_skills: }
 mkdir -p "$HOME/.local/bin"
@@ -75,6 +83,14 @@ link "$A/codex/AGENTS.md" "$HOME/.codex/AGENTS.md"
 link "$A/shared/ETHOS.md" "$HOME/.codex/ETHOS.md"
 link "$A/codex/agents" "$HOME/.codex/agents"
 uv run -q --script "$D/scripts/sync_agent_config.py"
+
+# Antigravity (CLI ~/.gemini/config plus any T3 provider config directories)
+link "$A/antigravity/hooks/skills_index.sh" "$HOME/.gemini/hooks/skills-index.sh"
+for cfg in "${agy_dirs[@]}"; do
+  link "$A/antigravity/GEMINI.md" "$cfg/GEMINI.md"
+  link "$A/shared/ETHOS.md" "$cfg/ETHOS.md"
+  link "$A/antigravity/hooks.json" "$cfg/hooks.json"
+done
 
 # Rules for this kind of machine. Claude also reads ~/.claude/rules/*.md, so
 # they live beside the shared CLAUDE.md instead of replacing it.

@@ -40,7 +40,19 @@ AGENTS = [
     (".codex/config.toml", "mcp_servers", True, "codex"),
     (".cursor/mcp.json", "mcpServers", False, "cursor"),
     (".config/opencode/opencode.jsonc", "mcp", False, "opencode"),
+    (".gemini/config/mcp_config.json", "mcpServers", False, "antigravity"),
 ]
+
+
+def agent_targets(home: Path) -> list[tuple[str, str, bool, str]]:
+    targets = list(AGENTS)
+    t3_root = home / ".t3/userdata/providers/antigravity"
+    if t3_root.is_dir():
+        for cfg in sorted(t3_root.glob("*/config")):
+            if cfg.is_dir():
+                rel = cfg.relative_to(home).as_posix() + "/mcp_config.json"
+                targets.append((rel, "mcpServers", False, "antigravity"))
+    return targets
 
 
 def check_url(value: str, local: bool) -> str:
@@ -82,11 +94,11 @@ def setup(home: Path, cloud_url: str, local_url: str,
         if command is not None and not (Path(command).is_absolute() and Path(command).is_file()):
             raise ValueError(f"Wrapper command must be an existing absolute path: {command}")
     outputs = {}
-    for relative, key, is_toml, kind in AGENTS:
+    for relative, key, is_toml, kind in agent_targets(home):
         path = home / relative
         original = path.read_text() if path.exists() else ""
         parse = tomlkit.parse if is_toml else (json5.loads if kind == "opencode" else json.loads)
-        data = parse(original) if original else ({} if not is_toml else tomlkit.document())
+        data = parse(original) if original.strip() else ({} if not is_toml else tomlkit.document())
         servers = data.setdefault(key, tomlkit.table() if is_toml else {})
         if kind == "opencode":
             servers = servers.setdefault("servers", {})
@@ -112,7 +124,7 @@ def setup(home: Path, cloud_url: str, local_url: str,
                 if rule not in allow:
                     allow.append(rule)
         rendered = tomlkit.dumps(data) if is_toml else json.dumps(data, indent=2) + "\n"
-        if original and parse(original) == data:
+        if original.strip() and parse(original) == data:
             rendered = original
         if rendered != original:
             outputs[path] = rendered
