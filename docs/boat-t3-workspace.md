@@ -18,9 +18,9 @@ T3 Code (desktop, web at app.t3.codes, iPhone) shows the VM as **julds** through
 
 | Item | Value |
 | --- | --- |
-| Provider | boat.dev, $20/mo plan (Julds Limited, GB VAT, Julds Amex), renews monthly from 24 Nov 2026, auto-refill off |
+| Provider | boat.dev, $100/mo plan since 26 Nov 2026 (Julds Limited, GB VAT, Julds Amex), renews on the 26th, wallet auto top-up off, extra starts on the invoice (below) |
 | Account | smugeh@gmail.com, signed in through GitHub (SomtoUgeh) |
-| Sandbox | `bx_2jd5dd8b`, boat name `julds`, hostname `julds` (cloud-init `preserve_hostname: true`), `default` size (4 vCPU Ryzen 9 9950X, 8 GB, 50 GB data disk), Ubuntu 24.04 x86_64 |
+| Sandbox | `bx_2jd5dd8b`, boat name `julds`, hostname `julds` (cloud-init `preserve_hostname: true`), `large` size (8 vCPU, 16 GB, 125 GB data disk), Ubuntu 24.04 x86_64 |
 | Stopping | boat's auto-stop, which `boat-keep-awake` pushes back while julds is busy; julds stops after 90 quiet minutes (below) |
 | boat env `julds` | Since 26 Nov 2026. The same settings as `base` (GitHub injection off; boat CLI credentials injected, so the VM can stop and snapshot itself), plus the shared secret files `.config/executor-v2/cloud.token`, `.config/executor-v2/mac.token` and `.config/op/service-account-token`. Before, julds used `base`, which has no secret files, and these files were put on the disk by hand. At the first resume boat deleted them, because `base` withholds them, and Executor stopped working on julds. Keep secrets out of `base`: the CI sandboxes use it. To change a file: `boat env set-file julds <path>`, then `boat env upgrade julds` |
 | T3 | `t3` nightly (keep it on the same build as the Mac), user systemd service `t3code`, linger on, T3 Connect as admin@julds.com |
@@ -28,13 +28,17 @@ T3 Code (desktop, web at app.t3.codes, iPhone) shows the VM as **julds** through
 
 ## Cost and sizes
 
-The plan price comes back as machine time: $20 = 555 h of `default`. With the idle stop the VM normally stays inside the plan. 24/7 would be about $26/mo; auto-refill is off, so boat stops the VM after a 24 h grace instead of charging more.
+The plan price comes back as machine time: $100 = 2,917 h of `default` a month, shared by every VM, CI job and boat-check machine. Above that the wallet pays; auto top-up is off, so with an empty wallet boat stops the VMs after a 24 h grace instead of charging more.
+
+Starts are limited apart from machine time: 924 in a rolling 24 hours. Every VM resume, `runs-on: boat` CI job and boat-check machine is one start, so a CI matrix of 13 jobs costs 13 starts. On 6 Dec 2026 the jtp and icb sign-offs took about 1,000 starts a day. Since 7 Dec 2026 a start above the limit goes on the invoice (`boat billing extra-starts on`: $0.03 to $0.07 each, at most $150 a month); `boat billing extra-starts off` makes it fail instead. `boat limits --all` shows the starts left.
 
 | Size | vCPU / RAM / disk | $/h | 8 h x 22 days | 24/7 |
 | --- | --- | --- | --- | --- |
-| `default` (current) | 4 / 8 GB / 50 GB | 0.036 | ~$6 | ~$26 |
-| `large` | 8 / 16 GB / 125 GB | 0.072 | ~$13 | ~$53 |
-| `xlarge` (needs $100 plan) | 16 / 32 GB / 251 GB | 0.200 | ~$35 | ~$146 |
+| `default` (coworkers, investor-os, altschool) | 4 / 8 GB / 50 GB | 0.036 | ~$6 | ~$26 |
+| `large` (julds, icb, erivault) | 8 / 16 GB / 125 GB | 0.072 | ~$13 | ~$53 |
+| `xlarge` | 16 / 32 GB / 251 GB | 0.200 | ~$35 | ~$146 |
+
+Change a VM's size on its next resume: `boat resume <id> --type default` (boat refuses a shrink when the data does not fit), and set `TYPE` in `scripts/boat/projects/<p>.env` so `vm-new` makes a replica the same size. coworkers, investor-os and altschool moved from `large` to `default` on 7 Dec 2026.
 
 Change size: `julds-down`, then `boat resume bx_2jd5dd8b --type large` (or `--type default` to go back). The disk and setup stay.
 

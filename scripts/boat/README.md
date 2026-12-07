@@ -108,7 +108,8 @@ unit changed. `vm-setup <p> status` lists anything still missing.
 boat stops a project VM, and julds once `keep-awake-setup` has run there (90 minutes; see
 [docs/boat-t3-workspace.md](../../docs/boat-t3-workspace.md), "Idle auto-stop and waking"): its auto-stop is a deadline, 30 minutes after the last resume or
 the last `boat extend` (`TTL_MIN` in `/etc/boat-idle.env`; 60 until 25 Nov 2026, lowered because every
-VM is a `large` at twice the base rate, about $0.07 an hour while it is up). boat has no idle timer, and only a prompt to boat's own agent moves the
+VM was then a `large` at twice the base rate, about $0.07 an hour while it is up; since 7 Dec 2026 only icb,
+erivault and julds are `large`, see "Cost and sizes" in the runbook). boat has no idle timer, and only a prompt to boat's own agent moves the
 deadline, so a T3 run does not. `boat-keep-awake` moves the deadline while the VM is in use, and a
 quiet VM stops at the deadline.
 
