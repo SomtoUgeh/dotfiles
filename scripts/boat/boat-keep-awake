@@ -29,8 +29,12 @@ BOAT=${BOAT:-/home/user/.ascii/bin/boat}
 T3_DB=${T3_DB:-/home/user/.t3/userdata/statev2.sqlite}
 log() { logger -t boat-keep-awake "$*"; }
 as_user() { runuser -u user -- "$@"; }
+# The VM's own boat login can expire (icb, 7 Dec 2026: every `boat extend` got 401, the deadline never
+# moved, and boat stopped the busy VM). Then the calls use the boat-check key, which can extend this VM.
+KEY=${BOAT_CHECK_KEY:-/home/user/.config/boat-check/key}
+key_env=()
 # A boat call that hangs would hold this job, and the timer starts no new check while one runs.
-boat() { as_user timeout -k 5 60 env BOAT_ID="$BOAT_ID" BOAT_NO_UPDATE=1 "$BOAT" "$@"; }
+boat() { as_user timeout -k 5 60 env BOAT_ID="$BOAT_ID" BOAT_NO_UPDATE=1 "${key_env[@]}" "$BOAT" "$@"; }
 # on or off. Nothing when boat does not answer; the next check asks again.
 auto_stop() {
   boat info self --json 2>/dev/null | python3 -c 'import json,sys
@@ -38,6 +42,12 @@ t = sys.stdin.read(); s = json.JSONDecoder().raw_decode(t[t.find("{"):])[0]
 print("off" if s.get("sandbox", s)["ttlSeconds"] is None else "on")' 2>/dev/null
 }
 [ -n "${BOAT_ID:-}" ] || { log "BOAT_ID not set in $ENV_FILE"; exit 0; }
+auth=own
+if [ -r "$KEY" ] && boat info self --json 2>&1 | grep -q '"code":"unauthorized"'; then
+  key_env=("BOAT_API_KEY=$(cat "$KEY")"); auth=key
+fi
+[ "$auth" = "$(cat "$S/auth" 2>/dev/null || echo own)" ] || log "boat login: $auth (key: the VM's own login got 401, so the boat-check key makes the calls)"
+echo "$auth" > "$S/auth"
 if [ "$ENABLED" != 1 ]; then
   if [ "$(auto_stop)" = on ]; then
     if out=$(boat extend self --no-auto-stop --json 2>&1); then log "ENABLED=0: turned boat's auto-stop off"
