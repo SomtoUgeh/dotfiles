@@ -46,7 +46,10 @@ auth=own
 if [ -r "$KEY" ] && boat info self --json 2>&1 | grep -q '"code":"unauthorized"'; then
   key_env=("BOAT_API_KEY=$(cat "$KEY")"); auth=key
 fi
-[ "$auth" = "$(cat "$S/auth" 2>/dev/null || echo own)" ] || log "boat login: $auth (key: the VM's own login got 401, so the boat-check key makes the calls)"
+if [ "$auth" != "$(cat "$S/auth" 2>/dev/null || echo own)" ]; then
+  if [ "$auth" = key ]; then log "boat login: the VM's own login got 401, so the boat-check key makes the calls"
+  else log "boat login: the VM's own login works again"; fi
+fi
 echo "$auth" > "$S/auth"
 if [ "$ENABLED" != 1 ]; then
   if [ "$(auto_stop)" = on ]; then
