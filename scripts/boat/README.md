@@ -192,7 +192,9 @@ Please reduce your request rate`, and a later stop was refused because the final
   node key if missing, starts `tailscaled`, reloads systemd and starts our timers, resets the
   hostname, starts `t3code` and `vm-setup-sync.timer`, re-adds `tailscale serve` for T3.
 - Only the real VM takes the identity back: it compares the IPv6 boat reports for its sandbox id with
-  the machine's own (a fork or check copy has another). `clean-base.sh` deletes the copies.
+  the machine's own (a fork or check copy has another). `clean-base.sh` deletes the copies. When the
+  VM's own boat login has expired, it asks with the boat-check key (`~/.config/boat-check/key`); if
+  both fail, `tailscaled` stays stopped and the log says so once an hour (icb, 7 Dec 2026).
 - Triggers: `~/.config/autostart/vm-heal.desktop` (boat restarts the desktop session after the
   restore), `/etc/cron.d/vm-heal` every minute (cron rescans, systemd does not), and the Mac:
   `vm up` heals a VM that is running but silent after 45 s, and `julds-autowake` after 60 s.

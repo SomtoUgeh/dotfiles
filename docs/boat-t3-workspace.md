@@ -38,9 +38,7 @@ Starts are limited apart from machine time: 924 in a rolling 24 hours. Every VM 
 | `large` (julds, icb, erivault) | 8 / 16 GB / 125 GB | 0.072 | ~$13 | ~$53 |
 | `xlarge` | 16 / 32 GB / 251 GB | 0.200 | ~$35 | ~$146 |
 
-Change a VM's size on its next resume: `boat resume <id> --type default` (boat refuses a shrink when the data does not fit), and set `TYPE` in `scripts/boat/projects/<p>.env` so `vm-new` makes a replica the same size. coworkers, investor-os and altschool moved from `large` to `default` on 7 Dec 2026.
-
-Change size: `julds-down`, then `boat resume bx_2jd5dd8b --type large` (or `--type default` to go back). The disk and setup stay.
+Change a VM's size on its next resume: stop it (`julds-down` for julds), then `boat resume <id> --type default` (boat refuses a shrink when the data does not fit). The disk and setup stay. Also set `TYPE` in `scripts/boat/projects/<p>.env` so `vm-new` makes a replica the same size. coworkers, investor-os and altschool moved from `large` to `default` on 7 Dec 2026.
 
 ## Accounts on the VM (fresh sign-ins, nothing copied from other machines)
 

@@ -146,8 +146,13 @@ self_ok() {
   [ "$SELF" = yes ] && return 0
   self_check && SELF=yes; [ "$SELF" = yes ]
 }
+boat_ip() { BOAT_NO_UPDATE=1 boat info "$BOAT_ID" --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["sandbox"]["ip"] or "")' 2>/dev/null; }
 self_check() {
-  local ip; ip=$(boat info "$BOAT_ID" --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["sandbox"]["ip"] or "")' 2>/dev/null)
+  # The VM's own boat login can expire (icb, 7 Dec 2026: 401, so tailscaled stayed stopped after a
+  # resume). Then ask with the boat-check key, which can read this sandbox too.
+  local ip key="$HOME/.config/boat-check/key"
+  ip=$(boat_ip)
+  [ -z "$ip" ] && [ -r "$key" ] && ip=$(BOAT_API_KEY=$(cat "$key") boat_ip)
   [ -n "$ip" ] && ip -6 -o addr show scope global 2>/dev/null | awk '{print $4}' | grep -qix "$ip/128"
 }
 
@@ -194,7 +199,12 @@ fi
 if command -v tailscaled >/dev/null; then
   systemctl is-enabled --quiet tailscaled 2>/dev/null || $S systemctl enable tailscaled >/dev/null 2>&1
   # Never on a copy: it would join the tailnet as this VM (erivault-check, 12 Nov 2026).
-  systemctl is-active --quiet tailscaled || { self_ok && $S systemctl start tailscaled && say "started tailscaled (was stopped)"; }
+  if ! systemctl is-active --quiet tailscaled; then
+    if self_ok; then $S systemctl start tailscaled && say "started tailscaled (was stopped)"
+    elif [ -z "$(find "$D/.self-miss" -mmin -60 2>/dev/null)" ]; then
+      touch "$D/.self-miss"; say "tailscaled stopped, not started: boat info for $BOAT_ID gave no IP of this machine (boat login expired?)"
+    fi
+  fi
 fi
 
 # 2b. SSH host keys: keep the first ones, so the Mac keeps trusting the VM after a fresh boot.
