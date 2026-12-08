@@ -63,6 +63,11 @@ It leaves out every repo's `node_modules` (`/code/**/node_modules/`), the pnpm s
 so fewer tracked files means a faster wake. After a wake, run the repo's install again.
 julds is not set up by `vm-setup`: it has its own hand-written `~/.boatignore` with the same rules.
 
+The hourly `sync` also removes Docker volumes that have no name and no container (left by
+throwaway containers such as a test Postgres). boat cannot save a VM whose volumes hold millions
+of files: on erivault, 8 Dec 2026, 71 of them made every save fail for two hours. To keep a
+volume, give it a name (`docker run -v mydata:/var/lib/postgresql ...`) or keep its container.
+
 Secrets stay in the boat environment (`boat env set-file`), never in a snapshot.
 Add a secret file only after the base is saved. A VM that sleeps must get each secret
 file from its own environment: at resume boat deletes a secret file that the environment

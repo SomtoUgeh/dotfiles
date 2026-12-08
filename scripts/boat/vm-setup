@@ -3,7 +3,7 @@
 #
 #   vm-setup <project>              everything (same as `all`)
 #   vm-setup <project> <stage>...   only these stages, in the order given
-#   vm-setup <project> sync         quick refresh the hourly timer runs: dotfiles, shell, agents, Aside CLI, T3 launcher, .boatignore, vm-heal copy, keep-awake
+#   vm-setup <project> sync         quick refresh the hourly timer runs: dotfiles, shell, agents, Aside CLI, T3 launcher, .boatignore, unused Docker volumes, vm-heal copy, keep-awake
 #   vm-setup <project> status       what is done and what still needs a person
 #
 # Everything shared lives here. Everything about one project lives in projects/<project>.env
@@ -281,6 +281,23 @@ put_boatignore() {
       echo "/.t3/worktrees/**/$d/"
     done
   } | put "$HOME/.boatignore" || true
+}
+
+# Unused unnamed Docker volumes pile up: a throwaway container (mostly a test Postgres) leaves one
+# behind when it goes away without its volume. boat cannot save a VM whose volumes hold millions of
+# files (erivault, 8 Dec 2026: 71 such volumes, 5.9 million files, every save failed for two hours).
+# Only volumes with no name and no container are removed. A named volume, and the volume of any
+# container, running or stopped, stays. Skipped while boat is still putting the disk back after a
+# wake: the containers are not all back yet, so their volumes would look unused.
+clean_docker_volumes() {
+  have docker || return 0
+  [ "$(findmnt -n -o SOURCE --target "$HOME" 2>/dev/null)" != ascii-lazyfs ] || return 0
+  case "$(findmnt -n -o FSTYPE --target /var/lib/docker/volumes 2>/dev/null)" in fuse*) return 0 ;; esac
+  local vols
+  vols=$(timeout 20 docker volume ls -q -f dangling=true 2>/dev/null | grep -E '^[0-9a-f]{64}$' || true)
+  [ -n "$vols" ] || return 0
+  say "removing $(printf '%s\n' "$vols" | wc -l) unused unnamed Docker volume(s)"
+  printf '%s\n' "$vols" | timeout 900 xargs -r -n 5 docker volume rm >/dev/null 2>&1 || true
 }
 
 stage_keepalive() {
@@ -620,6 +637,7 @@ case "${1:-all}" in
   sync) run dotfiles shell agents aside
         put_t3_launcher
         put_boatignore
+        clean_docker_volumes
         # vm-heal first: the old copy would look for the units that the idle stage removes.
         cmp -s "$BOAT_DIR/vm-heal" "$HOME/.local/bin/vm-heal" || install -m 755 "$BOAT_DIR/vm-heal" "$HOME/.local/bin/vm-heal"
         # Last, and cheap when nothing changed: a stopped VM gets a changed keep-awake after its next resume.
