@@ -30,6 +30,7 @@ ENV_FILE=$BOAT_DIR/projects/$P.env
 [ -f "$ENV_FILE" ] || { echo "vm-setup: no $ENV_FILE (add one, see projects/README in this folder)" >&2; exit 1; }
 # shellcheck disable=SC2034 # TYPE and BOAT_ENV are read by vm-new
 NAME=$P BOAT_ENV=$P TYPE=large REPOS=() CHECK_ENV=$P CHECK_KEY_ENVS="" BOAT_CHECK=1 BUN_VERSION="" ZSHENV_LOCAL=""
+EXECUTOR_CLI_VERSION=2.0.0-beta.79
 # shellcheck disable=SC1090
 . "$ENV_FILE"
 project_setup() { :; }
@@ -422,18 +423,71 @@ stage_shell() {
   fi
 }
 
+# T3 hands its own executor_v2 entry to every agent it runs. A command entry has no sign-in, so T3
+# never shows "Needs sign-in" for it and nothing lapses. T3 reads the file again by itself; no restart.
+# An older web-address entry is swapped only while no agent is working (a thread that is mid-turn
+# loses a changed entry); the hourly sync swaps it later.
+put_t3_executor() {
+  local f="$HOME/.t3/userdata/settings.json" busy=0
+  [ -f "$f" ] || return 0
+  [ -n "$(find "$HOME/.t3/userdata/logs/provider" -name 'events.*.log' -mmin -5 2>/dev/null | head -1)" ] && busy=1
+  python3 - "$f" "$HOME/.local/bin/executor-v2-mcp" "$busy" <<'PY' || warn "T3: could not write the executor_v2 entry"
+import json, os, sys, tempfile
+path, cmd, busy = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+data = json.load(open(path))
+servers = data.setdefault("mcpServers", {})
+prior = servers.get("executor_v2")
+want = {"type": "stdio", "command": cmd, "args": [], "env": []}
+if isinstance(prior, dict) and prior.get("transport") == want:
+    sys.exit(0)
+if prior is not None and busy:
+    print("== T3: executor_v2 entry not swapped yet (agents are working); the next sync tries again")
+    sys.exit(0)
+enabled = prior.get("enabled", True) if isinstance(prior, dict) else True
+servers["executor_v2"] = {"enabled": enabled, "transport": want}
+with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(path), delete=False, encoding="utf-8") as tmp:
+    json.dump(data, tmp, indent=2)
+    tmp.write("\n")
+os.replace(tmp.name, path)
+print("== T3: executor_v2 is the command entry")
+PY
+}
+t3_executor_ok() { python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))["mcpServers"]["executor_v2"]["transport"]["type"]=="stdio" else 1)' "$HOME/.t3/userdata/settings.json" 2>/dev/null; }
+
 stage_agents() {
   [ -d "$D/.git" ] || { warn "agents: dotfiles not cloned yet; skipped"; return 0; }
   say "agent config (skills, Claude, Codex and Antigravity settings)"
   VM_SETUP=1 bash "$D/scripts/boat/link-agent-config.sh" | tail -1
-  say "Executor for Claude, Codex and Antigravity (all agent tools go through Executor)"
+  say "Executor for Claude, Codex, Antigravity and T3 (all agent tools go through Executor)"
   if [ -s "$HOME/.config/executor-v2/cloud.token" ]; then
-    put "$HOME/.local/bin/executor-v2-mcp" <<'W' || true
+    # The cloud bridge is Executor's own CLI (`executor mcp`, the route its docs give). It signs in
+    # with the token file, so a new or restored VM needs no browser step (8 Dec 2026).
+    # The version is pinned: the npm package fetches its program the first time it runs.
+    local xcli="$HOME/.local/lib/node_modules/executor/bin.mjs"
+    if [ "$(node "$xcli" --version 2>/dev/null | tail -1)" != "executor v$EXECUTOR_CLI_VERSION" ]; then
+      say "Executor CLI $EXECUTOR_CLI_VERSION in ~/.local"
+      npm install -g -s --prefix "$HOME/.local" "executor@$EXECUTOR_CLI_VERSION" >/dev/null 2>&1 || true
+    fi
+    if [ "$(node "$xcli" --version 2>/dev/null | tail -1)" = "executor v$EXECUTOR_CLI_VERSION" ]; then
+      put "$HOME/.local/bin/executor-v2-mcp" <<'W' || true
+#!/bin/sh
+# Stdio bridge to Executor 2 at https://executor-v2.julds.com: Executor's own `executor mcp`,
+# signed in with the token in ~/.config/executor-v2/cloud.token. Written by vm-setup.
+EXECUTOR_HOST=https://executor-v2.julds.com
+EXECUTOR_ACCESS_TOKEN=$(cat "$HOME/.config/executor-v2/cloud.token")
+export EXECUTOR_HOST EXECUTOR_ACCESS_TOKEN
+exec "$(command -v node || echo /usr/local/bin/node)" "$HOME/.local/lib/node_modules/executor/bin.mjs" mcp "$@"
+W
+    else
+      # No CLI (the install failed): keep the older mcp-remote bridge so agents still reach Executor.
+      todo "Executor: the Executor CLI did not install; run vm-setup $P agents again"
+      put "$HOME/.local/bin/executor-v2-mcp" <<'W' || true
 #!/bin/sh
 # Stdio bridge to Executor 2 at https://executor-v2.julds.com/mcp. Written by vm-setup.
 T=$(cat "$HOME/.config/executor-v2/cloud.token")
 exec "$(command -v node || echo /usr/local/bin/node)" "$HOME/.local/lib/node_modules/mcp-remote/dist/proxy.js" https://executor-v2.julds.com/mcp --transport http-only --header "Authorization: Bearer $T"
 W
+    fi
     put "$HOME/.local/bin/executor-v2-mac-mcp" <<'W' || true
 #!/bin/sh
 # Stdio bridge to the Mac's Executor 2 (port 4312, forwarded by the Mac's boat-executor-bridge). Written by vm-setup.
@@ -447,6 +501,7 @@ W
       todo "Executor: claude mcp add executor_v2_local failed; run vm-setup $P agents again"
     grep -q 'mcp_servers.executor_v2' "$HOME/.codex/config.toml" 2>/dev/null ||
       codex mcp add executor_v2 --url 'https://executor-v2.julds.com/mcp?elicitation_mode=browser' >/dev/null 2>&1 || true
+    put_t3_executor
   else
     todo "Executor: no ~/.config/executor-v2/cloud.token (add the shared secret files to boat environment $BOAT_ENV)"
   fi
@@ -593,6 +648,8 @@ stage_status() {
   chk "dotfiles cloned" '[ -d "$D/.git" ]'
   chk "Claude signed in" '[ -s "$HOME/.claude/.credentials.json" ]'
   chk "Executor for Claude" 'claude mcp get executor_v2 | grep -q Connected'
+  chk "Executor accepts the token (Executor CLI)" 'EXECUTOR_HOST=https://executor-v2.julds.com EXECUTOR_ACCESS_TOKEN=$(cat "$HOME/.config/executor-v2/cloud.token") timeout 30 node "$HOME/.local/lib/node_modules/executor/bin.mjs" whoami'
+  chk "Executor in T3 (command entry)" 't3_executor_ok'
   chk "Aside CLI signed in, using the Mac" 'aside_signed_in && "$HOME/.local/bin/aside" host status | grep -q "^$ASIDE_MAC_HOST"'
   chk "repos cloned" 'for l in "${REPOS[@]}"; do [ -d "$HOME/${l%%|*}/.git" ] || exit 1; done'
   chk "boat-check key" '[ "$BOAT_CHECK" = 0 ] || [ -s "$HOME/.config/boat-check/key" ]'
