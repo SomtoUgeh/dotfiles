@@ -21,6 +21,13 @@ hour. It keeps boat's own `boat` and `synced` folders in `~/.claude/skills` and 
 per shared skill. The same stage writes the Executor bridges and registers `executor_v2` and
 `executor_v2_local` for Claude and `executor_v2` for Codex.
 
+The cloud bridge (`~/.local/bin/executor-v2-mcp`) runs Executor's own CLI, `executor mcp`, signed in
+with the token file from the boat environment, so a new or restored VM needs no browser sign-in.
+The same stage gives T3 one `executor_v2` entry that runs this bridge; T3 hands it to every agent.
+A command entry has no sign-in in T3, so it never shows "Needs sign-in". The CLI version is pinned
+in `vm-setup` (`EXECUTOR_CLI_VERSION`). When the token expires, replace the file in the boat
+environment; `vm-setup <project> status` shows whether Executor still accepts it.
+
 ## Skills on a project VM
 
 Each run of `link-agent-config` keeps the tool skill folders (`~/.agents`,
