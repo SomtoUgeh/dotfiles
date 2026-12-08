@@ -57,6 +57,12 @@ Keep repo `.boatignore` patterns anchored (`/apps/*/dist/`, not `dist/`). An
 unanchored `dist/` also matches package folders inside `node_modules`, and the
 saved snapshot then has broken packages.
 
+`vm-setup` writes `~/.boatignore` on every project VM and the hourly `sync` keeps it current.
+It leaves out every repo's `node_modules` (`/code/**/node_modules/`), the pnpm store
+(`/.local/share/pnpm/store/`) and worktree build output. boat merges every save at each wake,
+so fewer tracked files means a faster wake. After a wake, run the repo's install again.
+julds is not set up by `vm-setup`: it has its own hand-written `~/.boatignore` with the same rules.
+
 Secrets stay in the boat environment (`boat env set-file`), never in a snapshot.
 Add a secret file only after the base is saved. A VM that sleeps must get each secret
 file from its own environment: at resume boat deletes a secret file that the environment
