@@ -3,7 +3,7 @@
 #
 #   vm-setup <project>              everything (same as `all`)
 #   vm-setup <project> <stage>...   only these stages, in the order given
-#   vm-setup <project> sync         quick refresh the hourly timer runs: dotfiles, shell, agents, Aside CLI, T3 launcher, vm-heal copy, keep-awake
+#   vm-setup <project> sync         quick refresh the hourly timer runs: dotfiles, shell, agents, Aside CLI, T3 launcher, .boatignore, vm-heal copy, keep-awake
 #   vm-setup <project> status       what is done and what still needs a person
 #
 # Everything shared lives here. Everything about one project lives in projects/<project>.env
@@ -264,6 +264,25 @@ PY
   return 0
 }
 
+# Files an install or a build can make again stay out of boat snapshots. boat saves the disk every
+# minute and merges every save at each wake, so the fewer files it tracks, the faster a VM wakes
+# (julds, 8 Dec 2026: a 38-minute wake). The pnpm store and node_modules are most of a VM's files.
+# Patterns start with "/" on purpose: a bare "node_modules/" would also drop global tools under
+# ~/.nvm, ~/.bun/install/global and ~/.t3/runtime. After a wake, run the repo's install again.
+put_boatignore() {
+  local d
+  {
+    echo '# Rebuildable caches, dependencies and worktree output: left out of snapshots (8 Dec 2026).'
+    echo '.npm/'
+    echo '.bun/install/cache/'
+    echo '/.local/share/pnpm/store/'
+    echo '/code/**/node_modules/'
+    for d in node_modules dist .turbo .next .wrangler .output coverage playwright-report test-results; do
+      echo "/.t3/worktrees/**/$d/"
+    done
+  } | put "$HOME/.boatignore" || true
+}
+
 stage_keepalive() {
   say "keepalive timer (Tailscale and T3 back up after a resume)"
   local changed=0
@@ -302,15 +321,8 @@ WantedBy=timers.target
 K
   [ $changed = 1 ] && sudo systemctl daemon-reload
   sudo systemctl enable --now -q $NAME-keepalive.timer
-  say "\$HOME/.boatignore (worktree deps and build output stay out of snapshots)"
-  {
-    echo '# Rebuildable caches and worktree output: left out of snapshots (7 Nov 2026).'
-    echo '.npm/'
-    echo '.bun/install/cache/'
-    for d in node_modules dist .turbo .next .wrangler .output coverage playwright-report test-results; do
-      echo "/.t3/worktrees/**/$d/"
-    done
-  } | put "$HOME/.boatignore" || true
+  say "\$HOME/.boatignore (dependencies, the pnpm store and worktree build output stay out of snapshots)"
+  put_boatignore
 }
 
 stage_git() {
@@ -607,6 +619,7 @@ case "${1:-all}" in
   all) run base tailscale t3 keepalive git dotfiles shell agents aside project check heal idle timer status ;;
   sync) run dotfiles shell agents aside
         put_t3_launcher
+        put_boatignore
         # vm-heal first: the old copy would look for the units that the idle stage removes.
         cmp -s "$BOAT_DIR/vm-heal" "$HOME/.local/bin/vm-heal" || install -m 755 "$BOAT_DIR/vm-heal" "$HOME/.local/bin/vm-heal"
         # Last, and cheap when nothing changed: a stopped VM gets a changed keep-awake after its next resume.
