@@ -7,7 +7,7 @@
 #
 # vm-setup's idle stage runs it on every project VM with no minutes: a new /etc/boat-idle.env gets 30,
 # and an existing one keeps its settings. julds, the hub, runs it by hand with a longer window:
-#   ~/code/personal/dotfiles/scripts/boat/keep-awake-setup bx_2jd5dd8b 90
+#   ~/code/personal/dotfiles/scripts/boat/keep-awake-setup bx_36hpjvre 90
 # Given minutes always replace TTL_MIN. ENABLED in /etc/boat-idle.env is never changed here.
 set -euo pipefail
 

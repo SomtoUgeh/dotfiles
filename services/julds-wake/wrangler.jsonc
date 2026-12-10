@@ -1,7 +1,7 @@
 {
   // Phone wake button for the julds boat VM. Deploy from the julds VM:
   //   set -a; . ~/.config/executor-v2-julds/env; set +a; npx wrangler@4 deploy
-  // Secrets: BOAT_KEY (1Password "boat julds wake key", vault "Julds VM"; resume + read on bx_2jd5dd8b only)
+  // Secrets: BOAT_KEY (1Password "boat julds wake key", vault "Julds VM"; resume + read on the boat environment "julds" only)
   // and BOAT_KEY_VMS (boat key "julds-wake-page-vms"; resume + read on the five project VMs only).
   "name": "julds-wake",
   "main": "src/index.js",
@@ -15,13 +15,13 @@
   "vars": {
     "ALERT_TO": "smugeh@gmail.com",
     "ALERT_FROM": "julds@alerts.julds.com",
-    "SANDBOX_ID": "bx_2jd5dd8b",
-    "VMS": "julds:bx_2jd5dd8b,icb:bx_f6weypz2,investor-os:bx_v995m7qg,coworkers:bx_9kqsfscv,erivault:bx_4yh2ns5a,altschool:bx_daewc545",
+    "SANDBOX_ID": "bx_36hpjvre",
+    "VMS": "julds:bx_36hpjvre,icb:bx_f6weypz2,investor-os:bx_v995m7qg,coworkers:bx_9kqsfscv,erivault:bx_4yh2ns5a,altschool:bx_daewc545",
     "KEEP_WEEKLY": "4",
     "ACCESS_TEAM": "julds",
     "ACCESS_AUD": "a58dcb77b7b1abccaa4abcb095aaa29c1b2d651e87a385fd27dc1bd0490d6e99",
     "ALLOWED_EMAILS": "work@somtougeh.com,smugeh@gmail.com",
-    // "1" since 26 Nov 2026, when julds started to sleep (keep-awake-setup bx_2jd5dd8b 90). "0" turns the scheduled wakes off.
+    // "1" since 26 Nov 2026, when julds started to sleep (keep-awake-setup bx_36hpjvre 90). "0" turns the scheduled wakes off.
     "JULDS_SLEEPS": "1",
     // Each VM's T3 Connect host ("name:host"), so the page can show "T3 ready" for every VM. All six use
     // T3 Connect since 28 Nov 2026 (T3 Chat Pro raised the limit to 10). The host stays the same across

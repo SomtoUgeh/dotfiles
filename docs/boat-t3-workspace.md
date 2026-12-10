@@ -9,8 +9,8 @@ Runbook for the cloud dev workspace. Set up, migrated and audited 24 Oct 2026. N
 | `julds-up` | Resume the VM if stopped and wait until T3 Connect reaches it |
 | `julds-down` | Stop it now (between agent turns only) and refresh the named snapshot `julds-latest` |
 | `julds-tunnel` | Forward AltSchool ports 5050 and 8000-8007 to the Mac (Ctrl-C to stop) |
-| `boat ssh bx_2jd5dd8b` | Shell on the VM |
-| `boat usage bx_2jd5dd8b` / `boat limits` | Cost so far / plan time left |
+| `boat ssh bx_36hpjvre` | Shell on the VM |
+| `boat usage bx_36hpjvre` / `boat limits` | Cost so far / plan time left |
 
 T3 Code (desktop, web at app.t3.codes, iPhone) shows the VM as **julds** through T3 Connect.
 
@@ -20,7 +20,7 @@ T3 Code (desktop, web at app.t3.codes, iPhone) shows the VM as **julds** through
 | --- | --- |
 | Provider | boat.dev, $100/mo plan since 26 Nov 2026 (Julds Limited, GB VAT, Julds Amex), renews on the 26th, wallet auto top-up off, extra starts on the invoice (below) |
 | Account | smugeh@gmail.com, signed in through GitHub (SomtoUgeh) |
-| Sandbox | `bx_2jd5dd8b`, boat name `julds`, hostname `julds` (cloud-init `preserve_hostname: true`), `large` size (8 vCPU, 16 GB, 125 GB data disk), Ubuntu 24.04 x86_64 |
+| Sandbox | `bx_36hpjvre`, boat name `julds`, hostname `julds` (cloud-init `preserve_hostname: true`), `large` size (8 vCPU, 16 GB, 125 GB data disk), Ubuntu 24.04 x86_64 |
 | Stopping | boat's auto-stop, which `boat-keep-awake` pushes back while julds is busy; julds stops after 90 quiet minutes (below) |
 | boat env `julds` | Since 26 Nov 2026. The same settings as `base` (GitHub injection off; boat CLI credentials injected, so the VM can stop and snapshot itself), plus the shared secret files `.config/executor-v2/cloud.token`, `.config/executor-v2/mac.token` and `.config/op/service-account-token`. Before, julds used `base`, which has no secret files, and these files were put on the disk by hand. At the first resume boat deleted them, because `base` withholds them, and Executor stopped working on julds. Keep secrets out of `base`: the CI sandboxes use it. To change a file: `boat env set-file julds <path>`, then `boat env upgrade julds` |
 | T3 | `t3` nightly (keep it on the same build as the Mac), user systemd service `t3code`, linger on, T3 Connect as admin@julds.com |
@@ -91,7 +91,7 @@ The pre-change configs are in `~/.config/executor-v2/v1-agent-config-backup-*`.
 | `executor_v2_local` | The Mac's local Executor 2: 1password, agentation, aside, canva, paper, playwright, shadcn | `~/.local/bin/executor-v2-mac-mcp` -> mcp-remote -> `http://127.0.0.1:4312/mcp` on the VM, a boat reverse tunnel to the Mac. The Mac's installation key (`~/.local/share/executor-v2-lab/data/keys.json` `apiKey`) is in `~/.config/executor-v2/mac.token` (0600) |
 | `computer` | boat's Linux desktop / Chrome tools | boat rewrites it into each harness config at every sandbox start |
 
-The Mac end of the tunnel is `~/.local/bin/julds-executor-bridge`, run by `~/Library/LaunchAgents/com.julds.boat-executor-bridge.plist` (KeepAlive). It keeps `boat forward bx_2jd5dd8b --reverse --local 4312 --remote 4312` (Executor 2) and a tunnel for the Mac's SSH (see iOS Simulators below) running while the VM is up, stops them when the VM stops, and restarts each when its probe from the VM (every 2 minutes) fails (the Executor 1 tunnel on 4789 was removed on 26 Oct 2026); a bare `boat forward` goes stale after a VM stop/resume without exiting. Log: `~/Library/Logs/boat-executor-bridge.log`. Restart with `launchctl kickstart -k gui/$(id -u)/com.julds.boat-executor-bridge`. The `executor_v2_local` entry works only while the Mac is awake.
+The Mac end of the tunnel is `~/.local/bin/julds-executor-bridge`, run by `~/Library/LaunchAgents/com.julds.boat-executor-bridge.plist` (KeepAlive). It keeps `boat forward bx_36hpjvre --reverse --local 4312 --remote 4312` (Executor 2) and a tunnel for the Mac's SSH (see iOS Simulators below) running while the VM is up, stops them when the VM stops, and restarts each when its probe from the VM (every 2 minutes) fails (the Executor 1 tunnel on 4789 was removed on 26 Oct 2026); a bare `boat forward` goes stale after a VM stop/resume without exiting. Log: `~/Library/Logs/boat-executor-bridge.log`. Restart with `launchctl kickstart -k gui/$(id -u)/com.julds.boat-executor-bridge`. The `executor_v2_local` entry works only while the Mac is awake.
 
 boat self-updates on some commands (seen on `boat resume`). If that runs inside Aside's sandbox, macOS marks the new binary quarantined and kills it (exit 137), which also breaks the tunnel LaunchAgent. Fix: `xattr -d com.apple.quarantine ~/.ascii/bin/boat`.
 
@@ -108,8 +108,8 @@ The VM cannot run iOS Simulators, so T3 on `julds` uses the Mac as an SSH **devi
   - Remote Login on (System Settings → General → Sharing → Remote Login, access limited to `somto`).
   - The VM's public key in `~/.ssh/authorized_keys` as `from="127.0.0.1,::1",no-agent-forwarding,no-X11-forwarding ssh-ed25519 ... julds-vm t3 device host`, so it only works through the tunnel.
   - `shell/.zshenv` puts fnm's default Node (`~/.local/share/fnm/aliases/default/bin`) on PATH, because T3 needs Node 22+ and npm in non-interactive SSH, and fnm otherwise loads only from `.zshrc`.
-  - `julds-executor-bridge` keeps `boat forward bx_2jd5dd8b --reverse --local 2222 --remote 22` up (Mac :22 → VM 127.0.0.1:2222) and restarts it when a probe from the VM does not get an SSH banner on 2222.
-- **Check from the Mac:** `boat ssh bx_2jd5dd8b -- 'ssh mac-devices "node -v; xcrun simctl list devices booted"'`.
+  - `julds-executor-bridge` keeps `boat forward bx_36hpjvre --reverse --local 2222 --remote 22` up (Mac :22 → VM 127.0.0.1:2222) and restarts it when a probe from the VM does not get an SSH banner on 2222.
+- **Check from the Mac:** `boat ssh bx_36hpjvre -- 'ssh mac-devices "node -v; xcrun simctl list devices booted"'`.
 - **Limits.** The Mac must be awake with Remote Login and the bridge running. A simulator on the Mac cannot reach a dev server (Metro, Vite) on the VM's localhost; forward that port to the Mac separately, the way `julds-tunnel` does for the AltSchool ports. The Mac's own T3 environment uses its simulators directly and needs none of this.
 - **Undo.** Remove the host in T3, delete the `authorized_keys` line, turn Remote Login off, and drop the second forward from the bridge script.
 
@@ -128,8 +128,8 @@ The VM cannot run iOS Simulators, so T3 on `julds` uses the Mac as an SSH **devi
 Switched on 26 Nov 2026 (julds was always on from 14 Nov). Setup, in this order:
 
 1. In `services/julds-wake/wrangler.jsonc` `JULDS_SLEEPS` is `"1"`, deployed. This turns on the Worker's scheduled wakes and the "julds after 90" line on the page. With `"0"` the Worker never wakes julds on a schedule; set it back to `"0"` only together with `ENABLED=0`, or a julds stopped on purpose would be resumed with no deadline.
-2. On julds: `~/code/personal/dotfiles/scripts/boat/keep-awake-setup bx_2jd5dd8b 90`.
-3. julds moved to the boat environment `julds` (row above): `boat stop bx_2jd5dd8b`, then `boat resume bx_2jd5dd8b --environment julds`. boat accepts `--environment` only on a stopped sandbox. After the move, each resume puts the secret files back.
+2. On julds: `~/code/personal/dotfiles/scripts/boat/keep-awake-setup bx_36hpjvre 90`.
+3. julds moved to the boat environment `julds` (row above): `boat stop bx_36hpjvre`, then `boat resume bx_36hpjvre --environment julds`. boat accepts `--environment` only on a stopped sandbox. After the move, each resume puts the secret files back.
 
 A new item under "Work that starts with nobody at julds" needs its wake before it relies on julds. The October `julds-idle-check` (`julds-idle.timer`, user systemd, written for the old sandbox) was deleted on 26 Nov 2026.
 
@@ -145,9 +145,9 @@ A new item under "Work that starts with nobody at julds" needs its wake before i
 **Wake.** A stopped VM has no machine, so nothing wakes it by itself; T3 shows it offline until it is resumed.
 
 - Mac: `~/.local/bin/julds-autowake` runs every 20 s (`~/Library/LaunchAgents/com.julds.autowake.plist`, loaded). It wakes VMs only at the start of a session (26 Nov 2026): when T3 Code comes to the front after 60 or more minutes away (`SESSION_GAP_MIN`), it resumes stopped VMs, julds included, during the first 5 minutes (`SESSION_WINDOW_S`), at most once every 2 minutes each. A VM that goes to sleep during a session stays asleep until you wake it with wake.julds.com, `vm up`, or the Executor `boat-vms` tool `vms.wake`. Before 26 Nov, T3 in front woke a VM again within a minute of its stop, so the VMs looped (stop, wake): 73 wakes a day. The change is in the Mac's copy only (not in this repo); backup `julds-autowake.bak-20261126-session`. Log: `~/Library/Logs/julds-autowake.log`. Fixed 27 Oct 2026: `lsappinfo` prints the app name quoted (`"T3 Code (Nightly)"`) plus extra lines, and the old parsing kept the quote, so the match never fired in 13.5k runs. It now takes the first quoted string. `touch ~/Library/Caches/julds-autowake/probe` logs one `probe: ... matched` line on the next run to confirm detection. It only helps at the Mac (awake, at the start of a session); otherwise use wake.julds.com, the iPhone Shortcut or the dashboard.
-- iPhone: Shortcut "Wake julds": Get Contents of URL, POST `https://boat.dev/api/v1/sandboxes/bx_2jd5dd8b/resume`, header `Authorization: Bearer <key>`. The key is the 1Password item "boat julds wake key" (Julds VM vault): boat API key `julds-wake-phone`, limited to this sandbox with `sandbox.resume` and `sandbox.read`, expires Oct 2027.
+- iPhone: Shortcut "Wake julds": Get Contents of URL, POST `https://boat.dev/api/v1/sandboxes/bx_36hpjvre/resume`, header `Authorization: Bearer <key>`. The key is the 1Password item "boat julds wake key" (Julds VM vault): boat API key `julds-wake-phone-v2`, limited to the boat environment `julds` (any julds sandbox, so a rebuild keeps it) with `sandbox.resume` and `sandbox.read`, no expiry (10 Dec 2026).
 - Anywhere: boat.dev/dashboard, Sandboxes, Resume.
-- Phone/anywhere (27 Oct 2026): **https://wake.julds.com** (Worker `julds-wake`, source `services/julds-wake/`, deployed from the VM with the token in `~/.config/executor-v2-julds/env`). Opening the page resumes julds if it is stopped (`?peek` only shows status) and shows when T3 is ready. Gated by Cloudflare Access app "julds wake" (policies: Executor Owner = work@somtougeh.com, and "julds wake - personal (WARP)" = smugeh@gmail.com; 1-month session) and the Worker re-checks the Access JWT (AUD + ALLOWED_EMAILS) and fails closed. Secret `BOAT_KEY` = the `julds-wake-phone` key (resume + read only). boat's API reports a stopped VM as `archived`, not `stopped`.
+- Phone/anywhere (27 Oct 2026): **https://wake.julds.com** (Worker `julds-wake`, source `services/julds-wake/`, deployed from the VM with the token in `~/.config/executor-v2-julds/env`). Opening the page resumes julds if it is stopped (`?peek` only shows status) and shows when T3 is ready. Gated by Cloudflare Access app "julds wake" (policies: Executor Owner = work@somtougeh.com, and "julds wake - personal (WARP)" = smugeh@gmail.com; 1-month session) and the Worker re-checks the Access JWT (AUD + ALLOWED_EMAILS) and fails closed. Secret `BOAT_KEY` = the `julds-wake-phone-v2` key (resume + read only). boat's API reports a stopped VM as `archived`, not `stopped`.
 - WARP: dropped on 30 Oct 2026 (Somto uses Tailscale instead). With WARP off, wake.julds.com uses its one-month email-code login. The smugeh WARP policy on the "julds wake" Access app is harmless and can stay.
 
 **Routes to T3 (30 Oct 2026).** julds has two routes, Tailscale first:
@@ -164,7 +164,7 @@ A new item under "Work that starts with nobody at julds" needs its wake before i
 - `~/.boatignore` leaves `.npm/`, `.bun/install/cache/` (~9.7 GB), the pnpm store (about 367,000 files) and every repo's `node_modules`, JTP included, out of snapshots (pnpm store and JTP added 8 Dec 2026 after a 38-minute wake). Unused Docker images were pruned (they are not restored anyway).
 - T3 channel: nightly. The Mac app pushes server updates to the VM ("Server update prepared"), so client and server stay on the same version; the activeVersion launcher drop-in keeps an update from stranding the service. Moving to stable would need the stable Mac app and may be refused by the DB.
 - Mac autowake notifies "julds is ready" only when T3 Connect answers for julds (state file `~/Library/Caches/julds-autowake/pending`), or warns after 10 min.
-- Weekly snapshots: the julds-wake Worker cron (Sundays 03:00 UTC) saves `julds-weekly-YYYY-MM-DD` and keeps 4, alongside `julds-latest` (up to 5 of 10 free). Key: boat `julds-weekly-snapshot` (snapshot.read/write + sandbox.read on bx_2jd5dd8b, expires Oct 2027; 1Password "boat julds weekly snapshot key"), Worker secret `BOAT_SNAPSHOT_KEY`.
+- Weekly snapshots: the julds-wake Worker cron (Sundays 03:00 UTC) saves `julds-weekly-YYYY-MM-DD` and keeps 4, alongside `julds-latest` (up to 5 of 10 free). Key: boat `julds-weekly-snapshot-v2` (snapshot.read/write + sandbox.read on the `julds` environment, no expiry; 1Password "boat julds weekly snapshot key"), Worker secret `BOAT_SNAPSHOT_KEY`.
 - Alerts: boat webhook `julds-alerts` (wh_1a1dd916cb1d795dbd978f7b; error, degraded, recovered) -> `https://wake.julds.com/hooks/boat` (Access bypass app "julds wake - boat webhooks (bypass)"; the Worker checks the boat HMAC signature and rejects anything else) -> email to smugeh@gmail.com from julds@alerts.julds.com. Cloudflare Email Sending is onboarded on the `alerts.julds.com` subdomain only, so julds.com iCloud MX/SPF/DMARC are untouched. Wake failures and weekly-snapshot failures also email. Secrets: Worker `BOAT_WEBHOOK_SECRET`, 1Password "boat julds alerts webhook secret". boat itself still emails for refused stops, unresponsive VMs, disk 85/95% and the 14-day expiry.
 
 Away from the Mac, everything on the VM works except the `executor` (Mac local) tools: Paper, Aside, Playwright, desktop 1Password and Canva need the Mac awake.
@@ -184,7 +184,7 @@ boat deletes a stopped sandbox's disk 14 days after the stop (email on day 11). 
 - Wrangler's OAuth callback listens on `[::1]:8976`; `boat forward` targets 127.0.0.1, so bridge with socat for logins.
 - Codex `exec` can answer before the cloud gateway finishes starting; interactive T3 sessions are fine.
 - T3's self-update can leave `~/.local/bin/t3` pointing at a removed runtime (24 Oct 2026: `.3604` after the service moved to `.3630`). The service keeps running, but `t3` is "command not found" and `julds-up` never sees T3 Connect. The active version is in `~/.t3/runtime/service-state.json`; `julds-up` now repoints the link to it before each check. By hand: `ln -sfn ~/.t3/runtime/versions/<activeVersion>/t3 ~/.local/bin/t3`.
-- The VM's `executor_cloud` token can go missing (26 Oct 2026: no `*_tokens.json` under `~/.mcp-auth/mcp-remote-v1`). The adapter then waits for a browser login and agents time out. Re-authorize: start the configured adapter on the VM, run `boat forward bx_2jd5dd8b --local 17908 --remote 17908` on the Mac, open the printed Cloudflare Access URL in the Mac browser, approve "MCP CLI Proxy http://localhost:17908", then stop the forward. `executor-cloud-login` needs plain SSH and does not reach julds.
+- The VM's `executor_cloud` token can go missing (26 Oct 2026: no `*_tokens.json` under `~/.mcp-auth/mcp-remote-v1`). The adapter then waits for a browser login and agents time out. Re-authorize: start the configured adapter on the VM, run `boat forward bx_36hpjvre --local 17908 --remote 17908` on the Mac, open the printed Cloudflare Access URL in the Mac browser, approve "MCP CLI Proxy http://localhost:17908", then stop the forward. `executor-cloud-login` needs plain SSH and does not reach julds.
 - `boat ssh <id> -- cmd < file` hangs because stdin never closes; pass small files as inline base64. Use `python3 -u` under `timeout`, or the output is lost.
 - Stop only between agent turns: a stop ends running processes (no hibernate). Enabled systemd services start again on resume.
 - Security: agents run with full access and can use claude.ai connectors (Gmail, Calendar, Docs), the `gh` login, the 1Password service account, the Mac's desktop tools through `executor` (1Password and Playwright need approval), and boat's account-level CLI. Patterns to adopt later: credentials kept outside the sandbox (Cloudflare outbound Workers for Sandboxes, boat's secret proxy) and a repo-scoped GitHub token.
@@ -199,3 +199,11 @@ boat deletes a stopped sandbox's disk 14 days after the stop (email on day 11). 
 ## Security patches
 
 - 24 Oct 2026, CVE-2026-111497 (Brotli decoder out-of-bounds write, "Node2Shell"; fixed in Node 22.23.4 / 24.22.1 / 26.12.1 and Bun 1.4.4). julds: Bun 1.4.2 -> 1.4.4, `/usr/local/bin/bun` 1.3.14 replaced by a link, nvm v22.23.2 and v24.18.1 removed, NodeSource moved from `node_20.x` to `node_24.x`, then `julds-down` + `boat resume` onto a patched host. Already patched: T3 (Node 26.12.1 SEA), Claude Code and OpenCode (Bun 1.4.4), cursor-agent (bundled Node 24.22.1). Still open: Ubuntu `libbrotli1` 1.1.0 (Ubuntu status "needs evaluation"; unattended-upgrades will pick up the fix). AltSchool's `packageManager` still says `bun@1.4.2`.
+
+## Rebuild of 10 Dec 2026
+
+The old sandbox bx_2jd5dd8b went to boat `error` on 9 Dec after a slow restore (its save chain had about 3,185 saves). A resume on 10 Dec failed after about 50 minutes ("incremental restore failed: agent lost the restore job"). julds was rebuilt from the saved snapshot `julds-weekly-2026-12-10` as **bx_36hpjvre** (large, no auto-stop). Tailscale identity, hostname, T3 environment and T3 Connect carried over. The GitHub login and `~/.ssh/id_ed25519_personal` did not: a new key was added (auth and signing, "boat julds-dev (bx_36hpjvre)").
+
+- `boat new --from <saved snapshot>` uses the default boat environment (`icb`), which writes icb's secret files. Always pass `--environment julds` (or stop, then `boat resume <id> --environment julds`).
+- The wake, weekly snapshot and Executor keys are now scoped to the boat environment `julds`, not one sandbox id, so a future rebuild in that environment keeps them.
+- Every place with the sandbox id: Mac `~/.local/bin/julds-{up,down,tunnel,executor-bridge}`, `~/.config/boat-vms`, VM `/etc/boat-idle.env`, `services/julds-wake/wrangler.jsonc` (SANDBOX_ID, VMS), the iPhone Shortcut URL.
