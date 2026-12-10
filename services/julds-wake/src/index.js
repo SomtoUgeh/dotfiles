@@ -199,7 +199,7 @@ async function wakeAndWait(env, why) {
 }
 
 // Weekly dated saved snapshot (cron), keeping the newest KEEP_WEEKLY. Uses BOAT_SNAPSHOT_KEY:
-// snapshot.read + snapshot.write + sandbox.read on bx_2jd5dd8b only. Works while the VM is stopped.
+// snapshot.read + snapshot.write + sandbox.read on the boat environment "julds" only. Works while the VM is stopped.
 async function weeklySnapshot(env) {
   const h = { authorization: `Bearer ${env.BOAT_SNAPSHOT_KEY}`, "content-type": "application/json", "user-agent": "julds-wake/1" };
   const prefix = "julds-weekly-";
@@ -244,7 +244,7 @@ async function handleBoatWebhook(req, env) {
       `${what} (${evt.type}) at ${evt.createdAt}.`,
       evt.data?.state ? `State: ${evt.data.previousState || "?"} -> ${evt.data.state}` : "",
       evt.data?.reason ? `Reason: ${evt.data.reason}` : "",
-      "", "Check: boat info bx_2jd5dd8b  |  Recover: boat recover bx_2jd5dd8b  |  Status page: https://wake.julds.com/?peek",
+      "", "Check: boat info bx_36hpjvre  |  Recover: boat recover bx_36hpjvre  |  Status page: https://wake.julds.com/?peek",
       `Event id: ${evt.id}`,
     ].filter(Boolean).join("\n"));
   }
