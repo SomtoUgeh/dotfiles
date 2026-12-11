@@ -1,6 +1,6 @@
 ---
 name: agent-device
-description: Automates Apple-platform apps (iOS, tvOS, macOS), Android devices (including Android TV and Fire TV on Fire OS), HarmonyOS devices, and Amazon Vega OS TV apps in Vega Virtual Devices. Use when navigating apps, taking snapshots/screenshots where supported, driving TV remotes, tapping, typing, scrolling, extracting UI info, installing or replacing an app binary, collecting evidence, finding why a React Native screen shows a wrong value, or planning agent-device CLI commands. Install or reinstall an app binary (Android, Apple, HarmonyOS) and uninstall an app (Android, Apple) with the install, reinstall, and uninstall commands, not adb, hdc, or bm.
+description: Automates and QA-tests mobile apps on iOS Simulator, Android Emulator, Apple-platform apps (iOS, tvOS, macOS), Android devices (including Android TV and Fire TV on Fire OS), HarmonyOS devices, and Amazon Vega OS TV apps in Vega Virtual Devices. Use when navigating apps, taking snapshots/screenshots where supported, driving TV remotes, tapping, typing, scrolling, extracting UI info, installing or replacing an app binary, collecting evidence, finding why a React Native screen shows a wrong value, exploratory QA or dogfooding of mobile apps, or planning agent-device CLI commands. Install or reinstall an app binary (Android, Apple, HarmonyOS) and uninstall an app (Android, Apple) with the install, reinstall, and uninstall commands, not adb, hdc, or bm.
 ---
 
 # agent-device
@@ -15,7 +15,11 @@ That starts the session and returns the initial interactive snapshot with `@refs
 
 Loop: act with `press|click|fill|longpress <target> ... --settle`, `scroll <direction> --settle`, or `back --settle`; continue from the printed diff, verify the named expectation with a read-only command (`wait text "..."`, `is`, or `get`; bare `find` clicks, so check with `find text "..." exists`), then run `agent-device close`. Plain close also stops a local simulator or emulator your open booted, and leaves one that was already running; if the daemon policy denies `device-shutdown`, inspect the warning for the local device that stays running. Pass `--shutdown` to explicitly stop a local simulator or emulator regardless of boot ownership; a denied explicit stop fails with `UNAUTHORIZED` and `details.reason: DAEMON_POLICY_DENIED`. When the emulator process its own open launched is gone or cannot be verified, plain close leaves the emulator running and warns. When a result needs time, wait with `wait stable` or `wait absent <selector>` instead of sleeping and reading again. Pull to refresh is `scroll refresh`. To restart the app, or make it load new JavaScript, run `open <app> --relaunch`; for a JS-only change, `metro reload`. There is no `reload` command.
 
-For exploratory QA, read `agent-device help dogfood`; its platform checks run `agent-device audit`.
+Never install `agent-device` yourself: if the shell reports it is unavailable, stop and ask the user to install it or expose it on `PATH`; do not run `npm install -g` or `npx -y agent-device@latest`.
+
+Pin the platform when it is ambiguous: `agent-device open <app> --platform ios` (iOS Simulator) or `agent-device open <app> --platform android` (Android Emulator). Version-matched help topics for validation work: `help validate` (engineering validation, build freshness), `help debugging` (screenshots, logs, traces, video), `help react-native`, `help react-devtools` (components, props/state/hooks, render profiling), `help scripting` (durable replay, CI).
+
+For exploratory QA or dogfooding, read `agent-device help dogfood`. Findings must come from runtime behavior, not source reads. Run `agent-device audit` on the first screen and on each new screen when the target supports snapshots; report its findings as accessibility findings.
 
 For an accessibility review of a whole app, read `agent-device help accessibility`.
 

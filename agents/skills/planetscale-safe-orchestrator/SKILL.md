@@ -1,13 +1,13 @@
 ---
 name: planetscale-safe-orchestrator
-description: Master skill that runs the full PlanetScale safe best-practices assessment — inventory, engine review, Insights, Traffic Control, webhooks, schema recommendations, codebase instrumentation, and agent operating model — then produces a unified recommendations report. Never applies changes without explicit approval. Use when the user asks to run the full assessment, all skills, or PlanetScale best-practices review.
+description: Master skill that runs the full PlanetScale safe best-practices assessment covering read-only inventory, Postgres safety review, Query Insights and tags, Traffic Control, webhooks, schema recommendations, SQLCommenter codebase instrumentation, MCP agent operating model, best-practices matrix, and change gates and approvals. Also covers pscale CLI automation for agents. Never applies changes without explicit per-change approval. Use when the user asks to run the full assessment, a PlanetScale best-practices review, or any single step of it (inventory, Insights tags, Traffic Control, webhooks, schema recommendations, sqlcommenter, approval gates).
 ---
 
 # PlanetScale safe orchestrator (master skill)
 
 ## Purpose
 
-Run the complete PlanetScale safe best-practices skill pack end to end. Load and execute each sub-skill in order, accumulate evidence, and produce one unified recommendations report. The first pass is assessment-only.
+Run the complete PlanetScale safe best-practices assessment end to end. Read and execute each reference in order, accumulate evidence, and produce one unified recommendations report. The first pass is assessment-only.
 
 ## Non-negotiable safety contract
 
@@ -15,9 +15,9 @@ Default to read-only.
 
 You may inspect configuration, branches, query telemetry, recommendations, webhooks, roles, backups, traffic budgets, and repository code. You must not mutate PlanetScale, the database, the repository, the network posture, credentials, schema, production traffic controls, or automation endpoints without explicit approval of a named change set.
 
-Class C/D/E mutations require approval per `../planetscale-change-gates-and-approval-contract/SKILL.md`. When in doubt, stop and add to the proposed change set instead of executing.
+Class C/D/E mutations require approval per [change-gates-and-approval-contract.md](references/change-gates-and-approval-contract.md). When in doubt, stop and add to the proposed change set instead of executing.
 
-Sub-skills are sibling folders next to this skill, referenced by relative path; if a referenced path does not exist, locate the sibling skill whose frontmatter `name` matches and use it instead.
+The assessment steps live in `references/` next to this file; see the References section for when to read each one.
 
 Ground all CLI and API usage in the official documentation rather than guessing: the docs index is at https://planetscale.com/docs/llms.txt (append `.md` to any docs URL for the markdown version) and the API reference is https://planetscale.com/docs/openapi.yaml. When a command or endpoint fails, check the docs for the correct form before recording an evidence gap. Tooling and access failures belong in the internal run log, never in the customer report.
 
@@ -58,6 +58,24 @@ Master assessment progress:
 - [ ] Phase 11: Change gates verified — stop, no mutations
 ```
 
+## References
+
+Read each reference at the phase that names it. Read the others on demand when a task matches.
+
+| Reference | Read when |
+|-----------|-----------|
+| [change-gates-and-approval-contract.md](references/change-gates-and-approval-contract.md) | Phase 0 and 11, and before any mutation: approval gates for PlanetScale, database, repository, credential, network, or automation changes |
+| [readonly-inventory.md](references/readonly-inventory.md) | Phase 1: collect read-only evidence about org, database, branches, webhooks, backups, roles, Insights, recommendations, and traffic configuration |
+| [postgres-safety-review.md](references/postgres-safety-review.md) | Phase 2, Postgres only: Traffic Control, query tags, roles, pg_strict, backups/PITR, private connectivity, webhooks, branches, safe agent operation |
+| [query-insights-and-tags.md](references/query-insights-and-tags.md) | Phase 3: use Insights and SQLCommenter-style tags to attribute load and identify risky queries |
+| [traffic-control-recommendations.md](references/traffic-control-recommendations.md) | Phase 4, Postgres only: plan Traffic Control budgets and rules without applying them |
+| [webhook-automation-recommendations.md](references/webhook-automation-recommendations.md) | Phase 5: webhook subscriptions and safe automation for alerts, anomalies, schema recommendations, deploy requests, agent workflows |
+| [schema-recommendations-agent-loop.md](references/schema-recommendations-agent-loop.md) | Phase 6: triage schema recommendations into reviewed branches, migrations, issues, or PRs |
+| [codebase-sqlcommenter-instrumentation.md](references/codebase-sqlcommenter-instrumentation.md) | Phase 7: inspect the application repository and recommend SQLCommenter-compatible tagging |
+| [mcp-agent-operating-model.md](references/mcp-agent-operating-model.md) | Phase 8: safe agent behavior around PlanetScale MCP, Insights, schema recommendations, and repository work |
+| [best-practices-matrix.md](references/best-practices-matrix.md) | Phase 9: feature matrix for deciding which safety, observability, and automation recommendations apply by engine |
+| [pscale-cli-automation.md](references/pscale-cli-automation.md) | Whenever driving `pscale` directly or headless: `--format json`, `auth check`, `pscale sql`, per-command `--force` |
+
 ## Interface preference order
 
 1. PlanetScale MCP insights-only server — autonomous analysis without query execution
@@ -73,17 +91,17 @@ customer report beyond the Scope section's interfaces line.
 
 ## Execution plan
 
-For each phase: **read the skill file**, follow its instructions, capture its required output, and carry findings forward. Do not skip phases unless the checklist says to skip.
+For each phase: **read the reference file**, follow its instructions, capture its required output, and carry findings forward. Do not skip phases unless the checklist says to skip.
 
 ### Phase 0 — Safety contract
 
-Read: `../planetscale-change-gates-and-approval-contract/SKILL.md`
+Read: [change-gates-and-approval-contract.md](references/change-gates-and-approval-contract.md)
 
 Internalize operation classes A–E. All later phases operate under Class A unless the operator explicitly approves a named change.
 
 ### Phase 1 — Read-only inventory
 
-Read and execute: `../planetscale-readonly-inventory/SKILL.md`
+Read and execute: [readonly-inventory.md](references/readonly-inventory.md)
 
 Deliverables to carry forward:
 
@@ -99,16 +117,16 @@ If engine is still unknown after inventory, determine it before Phase 2.
 
 Run exactly one:
 
-| Engine | Skill file |
+| Engine | Reference |
 |--------|------------|
 | Vitess | No skill in this library. Review from the official PlanetScale docs and lower the confidence of Vitess findings. |
-| Postgres | `../planetscale-postgres-safety-review/SKILL.md` |
+| Postgres | [postgres-safety-review.md](references/postgres-safety-review.md) |
 
 Deliverables: engine-specific safety gaps, workflow gaps, and proposed changes requiring approval.
 
 ### Phase 3 — Query Insights and tags
 
-Read and execute: `../planetscale-query-insights-and-tags/SKILL.md`
+Read and execute: [query-insights-and-tags.md](references/query-insights-and-tags.md)
 
 Deliverables: query risk table, tag coverage table, bad/high-cardinality tags, recommended tag schema, candidate Traffic Control slices, candidate schema and code changes.
 
@@ -116,27 +134,27 @@ Deliverables: query risk table, tag coverage table, bad/high-cardinality tags, r
 
 **Skip this phase for Vitess.** Mark checklist item complete with note "N/A — Vitess".
 
-For Postgres, read and execute: `../planetscale-traffic-control-recommendations/SKILL.md`
+For Postgres, read and execute: [traffic-control-recommendations.md](references/traffic-control-recommendations.md)
 
 Deliverables: proposed budgets (name, mode, traffic slice, rule type, limits rationale, test/rollback plan).
 
-If query tags are weak, note "tagging first" per that skill and defer enforce-mode recommendations.
+If query tags are weak, note "tagging first" per that reference and defer enforce-mode recommendations.
 
 ### Phase 5 — Webhook automation
 
-Read and execute: `../planetscale-webhook-automation-recommendations/SKILL.md`
+Read and execute: [webhook-automation-recommendations.md](references/webhook-automation-recommendations.md)
 
 Deliverables: webhook inventory, missing subscriptions, destination quality review, automation opportunities, unsafe automation risks.
 
 ### Phase 6 — Schema recommendations agent loop
 
-Read and execute: `../planetscale-schema-recommendations-agent-loop/SKILL.md`
+Read and execute: [schema-recommendations-agent-loop.md](references/schema-recommendations-agent-loop.md)
 
 Deliverables: per-recommendation triage (type, severity, evidence, safe implementation path, validation/rollback plan).
 
 ### Phase 7 — Codebase SQLCommenter instrumentation
 
-Read and execute: `../planetscale-codebase-sqlcommenter-instrumentation/SKILL.md`
+Read and execute: [codebase-sqlcommenter-instrumentation.md](references/codebase-sqlcommenter-instrumentation.md)
 
 Skip only if no repository is available. Note "no repository reviewed" in the final report.
 
@@ -144,13 +162,13 @@ Deliverables: detected stack, current tagging state, recommended package/path, p
 
 ### Phase 8 — MCP agent operating model
 
-Read and execute: `../planetscale-mcp-agent-operating-model/SKILL.md`
+Read and execute: [mcp-agent-operating-model.md](references/mcp-agent-operating-model.md)
 
 Deliverables: recommended MCP server choice, AGENTS.md additions, allowed/disallowed autonomous work, proposed agent loops.
 
 ### Phase 9 — Best-practices matrix coverage check
 
-Read and execute: `../planetscale-best-practices-matrix/SKILL.md`
+Read and execute: [best-practices-matrix.md](references/best-practices-matrix.md)
 
 Cross-check every matrix item against Phases 1–8 findings. For each item record:
 
@@ -190,7 +208,7 @@ Order recommendations by:
 
 ### Phase 11 — Stop gate
 
-Re-read: `../planetscale-change-gates-and-approval-contract/SKILL.md`
+Re-read: [change-gates-and-approval-contract.md](references/change-gates-and-approval-contract.md)
 
 Verify:
 
@@ -228,15 +246,15 @@ If MCP, CLI, API, or repository access is unavailable:
 
 Execution starts only when the operator approves specific change IDs:
 
-1. Re-read `../planetscale-change-gates-and-approval-contract/SKILL.md`
+1. Re-read [change-gates-and-approval-contract.md](references/change-gates-and-approval-contract.md)
 2. Execute only the named IDs
-3. Produce the post-execution report defined in that skill
+3. Produce the post-execution report defined in that reference
 
 Never interpret "apply best practices", "fix everything", or "go ahead" as approval.
 
 ## Quick invocation
 
-When the user says "run the full assessment" or "run all PlanetScale best-practices skills":
+When the user says "run the full assessment" or "run all PlanetScale best-practices steps":
 
 1. Load this skill
 2. Run Phases 0–11 in order

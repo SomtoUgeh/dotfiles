@@ -118,5 +118,5 @@ Load the file that answers the current task; follow additional references only w
 ## See Also
 
 - [workers](../workers/) - Workers with Tunnel integration
-- [cloudflare-one](../../../cloudflare-one/SKILL.md) - Zero Trust access policies
+- [cloudflare-one](../cloudflare-one/README.md) - Zero Trust access policies
 - [Cloudflare One Client](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/warp/) - Private network client configuration

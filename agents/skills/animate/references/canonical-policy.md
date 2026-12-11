@@ -6,20 +6,23 @@ values as starting points; verify them in the actual interface.
 
 ## Scope routing
 
-- Use `animate` to decide whether motion belongs, set its purpose, and coordinate
-  motion across an interaction.
-- Use `css-animations` when the implementation is CSS transitions, keyframes,
-  transforms, or `@starting-style`.
-- Use `motion-react` when the implementation uses Motion for React, including
-  variants, gestures, layout transitions, or motion values.
-- Use `animation-performance` to diagnose measured frame drops, main-thread
-  contention, layout or paint cost, and compositor behavior.
-- Use `animation-accessibility` to design and test the reduced-motion variant.
-- Use `emil-design-engineering` for broad interface craft. Route deep motion work
-  to the focused skills above.
-- Use `review-animations` to critique a motion diff and `animate-expo` for React
-  Native. `animate` and its `RECIPES.md` hold the starting values; this policy
-  wins where they make a stronger claim.
+- Use the [animate skill](../SKILL.md) to decide whether motion belongs, set its
+  purpose, and coordinate motion across an interaction.
+- Use [css-animations.md](css-animations.md) when the implementation is CSS
+  transitions, keyframes, transforms, or `@starting-style`.
+- Use [motion-react.md](motion-react.md) when the implementation uses Motion for
+  React, including variants, gestures, layout transitions, or motion values.
+- Use [animation-performance.md](animation-performance.md) to diagnose measured
+  frame drops, main-thread contention, layout or paint cost, and compositor
+  behavior.
+- Use [animation-accessibility.md](animation-accessibility.md) to design and test
+  the reduced-motion variant.
+- Use [emil-design-eng](../../emil-design-eng/SKILL.md) for broad interface craft.
+  Route deep motion work to the focused references above.
+- Use [review-animations](../../review-animations/SKILL.md) to critique a motion
+  diff and [expo-animation](../../expo-animation/SKILL.md) for React Native.
+  [`animate`](../SKILL.md) and its [RECIPES.md](../RECIPES.md) hold the starting
+  values; this policy wins where they make a stronger claim.
 
 ## Accessibility
 

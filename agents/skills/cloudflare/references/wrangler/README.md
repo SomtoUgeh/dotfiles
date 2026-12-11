@@ -102,6 +102,7 @@ wrangler tail --status error      # Filter by status
 
 ## In This Reference
 
+- [commands.md](./commands.md) - CLI rules and per-product command examples (KV, R2, D1, Vectorize, Hyperdrive, Queues, Containers, Workflows, Pipelines, Secrets Store, Pages)
 - [configuration.md](./configuration.md) - wrangler.jsonc setup, environments, bindings
 - [api.md](./api.md) - Programmatic API (`createTestHarness`, `getPlatformProxy`)
 - [patterns.md](./patterns.md) - Common workflows and development patterns

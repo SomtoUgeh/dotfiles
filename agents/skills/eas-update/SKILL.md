@@ -1,6 +1,6 @@
 ---
 name: eas-update
-description: "Configure and use EAS Update for over-the-air JavaScript and asset updates with expo-updates and EAS CLI. Use when setting up OTA updates, configuring branches/channels/runtime versions, publishing to preview/staging/production, testing updates, or debugging why an installed build still shows old code. Load for TestFlight, preview, or production updates that do not appear, including questions about cold launches or reopening the app. Not for update health metrics; use eas-update-insights for adoption, crashes, and rollout monitoring."
+description: "Configure and use EAS Update for over-the-air JavaScript and asset updates with expo-updates and EAS CLI. Use when setting up OTA updates, configuring branches/channels/runtime versions, publishing to preview/staging/production, testing updates, or debugging why an installed build still shows old code. Load for TestFlight, preview, or production updates that do not appear, including questions about cold launches or reopening the app. Also covers update health: crash rate, launch and install counts, unique users, payload size, embedded vs OTA split per channel, rollout monitoring, and gating CI on update health."
 license: MIT
 allowed-tools: "Bash(npx *eas-cli@*), Bash(npx --yes @expo/agent-cli@latest *)"
 ---
@@ -127,7 +127,7 @@ Never bypass a compatibility or anti-bricking safeguard merely to make an update
 ## Advanced and adjacent workflows
 
 - **Channel surfing:** an individual release build can override its `expo-channel-name` request header to request another compatible channel. This differs from changing the server-side channel-to-branch mapping. Follow https://docs.expo.dev/eas-update/channel-surfing.md and preserve its access-control, persistence, recovery, and compatibility constraints.
-- **Update health:** load `eas-update-insights` for adoption, launch failures, crash rate, payload size, and rollout monitoring after publishing.
+- **Update health:** read [references/update-insights.md](references/update-insights.md) when the user asks how a published update is performing, whether a rollout is healthy, how many users are on the embedded build vs OTA, or wants to gate CI on update health (crash rate, install/launch counts, unique users, payload size, adoption). It links the field schemas [update-insights-schema.md](references/update-insights-schema.md) and [channel-insights-schema.md](references/channel-insights-schema.md).
 - **Store releases:** load `eas-app-stores` when native changes require a new TestFlight, App Store, or Play Store build.
 
 ## Official references

@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review a PR, branch, uncommitted change, or work since a revision. Use closeout for ship/commit gates, axes for standards versus spec, and workflows-review for exhaustive review."
+description: "Review a PR, branch, uncommitted change, or work since a revision. Use closeout for ship/commit gates, axes for standards versus spec, and full for exhaustive multi-agent review of large or high-risk changes."
 ---
 
 # Code review
@@ -12,13 +12,13 @@ One skill, clear modes. Model and orchestration policy lives in the shared
 |------|------|-------|---------------|
 | **closeout** (default) | Before commit/ship; "ready?"; autoreview; second opinion | P0/P1 blockers first | One reviewer selected by shared policy |
 | **axes** | User wants Standards vs Spec; "review since main"; issue/PRD fidelity | Two independent reports | Runtime-native agents; distinct model only when requested and available |
-| **full** | Large PR, multi-surface, security-critical, or `/workflows-review` | Multi-agent P1–P3 | Load `workflows-review` skill |
+| **full** | Large PR, multi-surface, security-critical, or exhaustive review | Multi-agent P1–P3 | Read [full.md](full.md) |
 
-## How this differs from `workflows-review`
+## How full differs from closeout and axes
 
 They are **different jobs**, not duplicates:
 
-| | `code-review` | `workflows-review` |
+| | closeout / axes | full |
 |--|---------------|---------------------|
 | **Job** | Focused gate or two-axis check | Exhaustive multi-agent audit |
 | **Agents** | 0–2 reviewers | Bounded relevant specialist checks |
@@ -29,7 +29,7 @@ They are **different jobs**, not duplicates:
 
 **Rule of thumb:** ship-readiness → **closeout**. "Did we build the right thing
 the right way?" → **axes**. "Throw the whole review bench at this PR" → **full**
-(`workflows-review`).
+([full.md](full.md)).
 
 ## Models (all modes)
 
@@ -44,7 +44,7 @@ it.
 
 Parse the user request (and any args) in order:
 
-1. Explicit `full` / `exhaustive` / `/workflows-review` → **full**
+1. Explicit `full` / `exhaustive` → **full**
 2. Explicit `axes` / `standards` / `spec` / `review since <ref>` → **axes**
 3. Explicit `closeout` / `autoreview` / `ready to ship` / `before commit` → **closeout**
 4. Empty or "review this" with a dirty tree or open PR → **closeout**
@@ -77,16 +77,10 @@ them side by side without cross-axis reranking.
 
 ## Mode: full
 
-Do **not** reimplement the multi-agent fan-out here. Load:
-
-```
-skill: workflows-review
-```
-
-Pass the same target/args. That skill owns agent discovery, skill slices,
-stakeholder/scenario passes, and todo/prd output. It must still obey the
-closeout **scope governor** and **one lead reviewer** rules (see closeout.md and
-AGENTS.md).
+Load and follow [full.md](full.md) in full, passing the same target/args. It
+owns agent discovery, skill slices, stakeholder/scenario passes, and todo/prd
+output. It must still obey the closeout **scope governor** and **one lead
+reviewer** rules (see [closeout.md](closeout.md) and AGENTS.md).
 
 ## Invocation examples
 
@@ -95,7 +89,7 @@ AGENTS.md).
 review before I ship                 → closeout
 review since main                    → axes (fixed point = main)
 code-review axes                     → axes
-code-review full                     → workflows-review
+code-review full                     → exhaustive review (full.md)
 codex review --uncommitted           → Codex closeout using configured model
 ```
 

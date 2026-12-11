@@ -1,6 +1,6 @@
 ---
 name: break-ui
-description: Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a "Demo data / Worst case" toggle and report everything that broke, with the fix for each. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to "try the worst case". For visual design critique use emil-design-eng; for motion use review-animations.
+description: Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a "Demo data / Worst case" toggle and report everything that broke, with the fix for each. Also renders one component under every scenario that can reach it (content length and shape, quantity, container, state) side by side on a temporary scratch page. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to "try the worst case". For visual design critique use emil-design-eng; for motion use review-animations.
 ---
 
 # Breaking UI
@@ -13,7 +13,7 @@ When this skill is first invoked without a specific question, respond only with:
 
 Do not provide any other information until the user asks a question.
 
-An adversarial skill. It does ONE thing: take a piece of UI that looks right with demo data, find the realistic worst case for every value it renders, put both datasets behind a toggle, and report what broke. It does not redesign the component (that's `prototype`), critique its taste (that's `emil-design-eng`), or review its motion (that's `review-animations`).
+An adversarial skill. It does ONE thing: take a piece of UI that looks right with demo data, find the realistic worst case for every value it renders, put both datasets behind a toggle, and report what broke. It does not redesign the component (that's the `variant` skill's [prototype mode](../variant/SKILL.md#modes)), critique its taste (that's `emil-design-eng`), or review its motion (that's `review-animations`).
 
 ## Operating Posture
 
@@ -163,6 +163,16 @@ List the worst cases the component already handles. This shows the test was real
 
 Close with where the toggle is (URL or file path), the states it has, and: "Say `fix all` or `fix 1, 3` and I'll apply them."
 
+## Scenario page mode
+
+An alternative to the toggle for one component: render it once per scenario in a single column on a throwaway page, with a short label above each instance and the breaks marked under it. The page is the report. It observes rather than judges, so a finding is something that visibly broke, owned by the matching [domain reference](../better-interface/SKILL.md#references) in `better-interface`.
+
+1. **Scope one component.** "The settings page" is not a component; the profile form's text input is. With several candidates, list them and ask which. Restate what it accepts, renders and where it lives.
+2. **Infer the scenarios.** Stress only what varies. [references/scenarios.md](references/scenarios.md) holds the axes (content length, content shape, quantity, container, state, environment) and the cue that says whether each applies. Keep only axes whose cue matches. Write the kept scenarios down, one line each, and say which axes you dropped and why.
+3. **Build an isolated harness page.** A scratch route inside the app imports the real component, untouched, so it inherits the app's layout, fonts, global styles and providers. Where the framework splits server from client components, make the page client code (`"use client"` in Next), or fixture data can vanish crossing that boundary. Labels, fixed container widths and fixture props are everything the page adds: no fonts or styles of its own, no simulated themes or token swaps. Feed scenarios as props and fixture data; the harness never imports production state and production never imports the harness. Widths are fixed containers on the page, never a viewport to resize. Environment modes (dark mode, zoom, reduced motion) are named in the report for the user to toggle.
+4. **Look once.** Load the page once in a browser already at hand, skim every scenario and note what visibly broke. With no browser, hand over the URL and skip the look. Mark each break in a one-line note under its scenario's label.
+5. **Report in a table (Scenario, Observed, Owner) and stop.** "Everything survived" with the scenario list is a complete report. Leave the page up; delete it and its fixtures only when the user says they are done with it.
+
 ## Invocation Variants
 
 | Invocation | Behavior |
@@ -171,6 +181,7 @@ Close with where the toggle is (URL or file path), the states it has, and: "Say 
 | `<component> + fix` | Same, then apply every fix that isn't in "Decisions for you" |
 | `fix all` / `fix 1, 3` | Apply the named fixes from the last report, re-verify all states |
 | `data only <component>` | Produce the worst-case fixture and toggle without the report |
+| `scenarios <component>` | Scenario page mode: one component, every scenario that can reach it, side by side |
 
 ## Tone
 

@@ -1,5 +1,5 @@
 ---
-description: "Code review: closeout (default), axes (Standards+Spec), or full (workflows-review)"
+description: "Code review: closeout (default), axes (Standards+Spec), or full (exhaustive review)"
 argument-hint: "[closeout|axes|full] [--base ref] [--max-priority P0|P1|P2|P3] [target]"
 ---
 
@@ -25,4 +25,4 @@ you cannot load the skill, say so and stop: do not do the task without it.
 Pass the target above to the skill.
 
 Modes are defined in the skill: **closeout** (default ship gate), **axes**
-(Standards + Spec), **full** (hands off to workflows-review).
+(Standards + Spec), **full** (runs the exhaustive review in the skill's `full.md`).

@@ -114,7 +114,7 @@ This skill covers Workers-specific best practices and code review. For related t
 
 - **Durable Objects**: load the `durable-objects` skill
 - **Workflows**: see [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/)
-- **Wrangler CLI commands**: load the `wrangler` skill
+- **Wrangler CLI commands**: load the `cloudflare` skill and read its `references/wrangler/commands.md`
 
 ## Principles
 
