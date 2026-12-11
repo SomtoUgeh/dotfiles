@@ -7,7 +7,7 @@ tags: server, rsc, parallel-fetching, composition
 
 ## Parallel Data Fetching with Component Composition
 
-An async parent delays rendering children until it returns their elements. Independent sibling Server Components can fetch in parallel; composition can remove a parent-imposed waterfall.
+React Server Components execute sequentially within a tree. Restructure with composition to parallelize data fetching.
 
 **Incorrect (Sidebar waits for Page's fetch to complete):**
 

@@ -9,7 +9,7 @@ tags: javascript, arrays, flatMap, filter, performance
 
 **Impact: LOW-MEDIUM (eliminates intermediate array)**
 
-Chaining `.map().filter(Boolean)` creates an intermediate array and iterates twice. Use `.flatMap()` when it expresses the same filtering semantics clearly; it still creates callback arrays and is not universally faster. Benchmark the hot path.
+Chaining `.map().filter(Boolean)` creates an intermediate array and iterates twice. Use `.flatMap()` to transform and filter in a single pass.
 
 **Incorrect (2 iterations, intermediate array):**
 
@@ -23,7 +23,7 @@ const userNames = users
 
 ```typescript
 const userNames = users.flatMap(user =>
-  user.isActive && user.name ? [user.name] : []
+  user.isActive ? [user.name] : []
 )
 ```
 
@@ -38,7 +38,7 @@ const emails = responses
 
 // After
 const emails = responses.flatMap(r =>
-  r.success && r.data.email ? [r.data.email] : []
+  r.success ? [r.data.email] : []
 )
 
 // Parse and filter valid numbers

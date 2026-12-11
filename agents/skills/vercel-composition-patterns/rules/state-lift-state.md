@@ -82,7 +82,7 @@ function ForwardMessageDialog() {
 function ForwardMessageProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState(initialState)
   const forwardMessage = useForwardMessage()
-  const inputRef = useRef<TextInput>(null)
+  const inputRef = useRef(null)
 
   return (
     <Composer.Provider
@@ -111,7 +111,7 @@ function ForwardMessageDialog() {
 }
 
 function ForwardButton() {
-  const { actions } = useComposerContext()
+  const { actions } = use(Composer.Context)
   return <Button onPress={actions.submit}>Forward</Button>
 }
 ```

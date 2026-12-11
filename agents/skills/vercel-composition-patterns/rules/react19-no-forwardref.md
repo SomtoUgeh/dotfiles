@@ -1,16 +1,17 @@
 ---
-title: Use Ref as a Prop in React 19
+title: React 19 API Changes
 impact: MEDIUM
-tags: react19, ref, forwardRef, useContext, use
+impactDescription: cleaner component definitions and context usage
+tags: react19, refs, context, hooks
 ---
 
-## Use Ref as a Prop in React 19
+## React 19 API Changes
 
-> **React 19+ only.** Keep `forwardRef` when supporting React 18 or earlier.
+> **⚠️ React 19+ only.** Skip this if you're on React 18 or earlier.
 
-React 19 lets function components receive `ref` as a regular prop, so new React 19-only components do not need a `forwardRef` wrapper.
+In React 19, `ref` is now a regular prop (no `forwardRef` wrapper needed), and `use()` replaces `useContext()`.
 
-**Legacy React 18 pattern:**
+**Incorrect (forwardRef in React 19):**
 
 ```tsx
 const ComposerInput = forwardRef<TextInput, Props>((props, ref) => {
@@ -18,7 +19,7 @@ const ComposerInput = forwardRef<TextInput, Props>((props, ref) => {
 })
 ```
 
-**React 19 pattern:**
+**Correct (ref as a regular prop):**
 
 ```tsx
 function ComposerInput({ ref, ...props }: Props & { ref?: React.Ref<TextInput> }) {
@@ -26,16 +27,16 @@ function ComposerInput({ ref, ...props }: Props & { ref?: React.Ref<TextInput> }
 }
 ```
 
-React 19 also adds `use()`, but it does not make `useContext()` obsolete. Continue using `useContext()` for ordinary unconditional context reads:
+**Incorrect (useContext in React 19):**
 
 ```tsx
 const value = useContext(MyContext)
 ```
 
-Use `use(MyContext)` when its distinct semantics help, such as reading context conditionally. Apply the normal Rules of Hooks to `useContext()`; `use()` has its own restrictions documented by React.
+**Correct (use instead of useContext):**
 
-References:
+```tsx
+const value = use(MyContext)
+```
 
-- [React 19 upgrade guide: ref as a prop](https://react.dev/blog/2024/04/25/react-19-upgrade-guide#ref-as-a-prop)
-- [React `useContext`](https://react.dev/reference/react/useContext)
-- [React `use`](https://react.dev/reference/react/use)
+`use()` can also be called conditionally, unlike `useContext()`.
