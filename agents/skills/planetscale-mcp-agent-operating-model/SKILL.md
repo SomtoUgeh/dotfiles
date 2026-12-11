@@ -113,15 +113,15 @@ Not allowed by default (the review-gate actions and non-reviewable mutations):
 ## Scheduled loops (cron / Automations)
 
 The loops above run interactively. They can also run on a schedule with no
-human in the loop, in two tiers. Tier 2 requires a standing authorization
-per `../planetscale-autonomous-execution-mode/SKILL.md`; Tier 1 requires none.
+human in the loop. A scheduled loop only proposes through the review
+workflow; a human takes every review-gate action.
 
-Every scheduled loop, both tiers: re-read authorization at run start,
+Every scheduled loop: re-read authorization at run start,
 stream status to a configured delivery channel, persist a run log, and
 avoid filing duplicates (do not re-file an issue that is already open
 for the same fingerprint/recommendation ID).
 
-### Tier 1 — propose through the review workflow (no authorization needed)
+### Propose through the review workflow (no authorization needed)
 
 - **Recommendation-to-PR loop** (daily): list open schema recommendations
   via MCP; for each new one matching the workflow (additive or destructive
@@ -144,34 +144,11 @@ for the same fingerprint/recommendation ID).
   webhook config, role list, and backup schedule against the last
   assessment report; report any drift. Output: report.
 
-### Tier 2 — execute the review-gate action (standing authorization required)
-
-- **Recommendation deployer** (daily, after the PR loop): deploy open
-  deploy requests that match the allowlist — typically "additive DDL,
-  PR approved or authored from an open recommendation, deploy with revert
-  window, max N per run" — then verify via schema read-back and an
-  Insights follow-up on the target fingerprint. Destructive DDL deploys
-  autonomously only when the authorization states a runtime-verifiable
-  bound (e.g. "drop only indexes with zero reads in 30 days, confirmed
-  via Insights at run time"). Where the org requires PR approval before
-  deploy, an approved PR satisfies the review gate and the authorization
-  covers only the mechanical deploy.
-- **Branch hygiene** (weekly): delete development branches older than the
-  authorized age bound with no open deploy request; never touch
-  production or protected branches. 
-- **Warn-budget gardener** (weekly): create warn-mode Traffic Control
-  budgets for newly identified expensive slices matching the allowlist;
-  report warn counts on existing budgets. Enforce mode is never entered
-  autonomously unless the authorization names the specific budget.
-- **Credential expiry enforcement** (daily): delete or flag passwords
-  past the authorized max age, only where the authorization lists the
-  affected roles and a rotation runbook exists.
-
 ### Loop anti-patterns
 
 - Polling MCP on a cron for events webhooks already deliver — use the
   webhook as the trigger; use cron for baselines, sweeps, and audits.
-- A Tier 2 loop whose allowlist is an intent ("keep things healthy")
+- A loop whose allowlist is an intent ("keep things healthy")
   rather than bounded operations.
 - Loops that mutate without a delivery channel for status.
 - Unbounded fan-out: one run applying every open recommendation at once

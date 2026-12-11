@@ -17,8 +17,6 @@ You may inspect configuration, branches, query telemetry, recommendations, webho
 
 Class C/D/E mutations require approval per `../planetscale-change-gates-and-approval-contract/SKILL.md`. When in doubt, stop and add to the proposed change set instead of executing.
 
-One exception exists: if the operator explicitly acknowledges the risk and names a scope per `../planetscale-autonomous-execution-mode/SKILL.md`, execution proceeds autonomously under that skill's status and halt discipline instead of stopping for per-change approval. The assessment phases below are identical either way.
-
 Sub-skills are sibling folders next to this skill, referenced by relative path; if a referenced path does not exist, locate the sibling skill whose frontmatter `name` matches and use it instead.
 
 Ground all CLI and API usage in the official documentation rather than guessing: the docs index is at https://planetscale.com/docs/llms.txt (append `.md` to any docs URL for the markdown version) and the API reference is https://planetscale.com/docs/openapi.yaml. When a command or endpoint fails, check the docs for the correct form before recording an evidence gap. Tooling and access failures belong in the internal run log, never in the customer report.
@@ -103,7 +101,7 @@ Run exactly one:
 
 | Engine | Skill file |
 |--------|------------|
-| Vitess | `../planetscale-vitess-safety-review/SKILL.md` |
+| Vitess | No skill in this library. Review from the official PlanetScale docs and lower the confidence of Vitess findings. |
 | Postgres | `../planetscale-postgres-safety-review/SKILL.md` |
 
 Deliverables: engine-specific safety gaps, workflow gaps, and proposed changes requiring approval.
@@ -166,9 +164,7 @@ Fill gaps: if a matrix item was not covered by earlier phases, gather missing ev
 
 ### Phase 10 — Unified customer report
 
-Read and execute: `../planetscale-customer-report-template/SKILL.md`
-
-Synthesize **all** phase deliverables into one report. Do not dump raw phase outputs — merge, deduplicate, and rank by impact.
+Synthesize **all** phase deliverables into one report with the sections in "Required final report structure" below. Do not dump raw phase outputs — merge, deduplicate, and rank by impact.
 
 #### Recommendation ID scheme
 
@@ -202,11 +198,11 @@ Verify:
 - Every proposed mutation has an ID, target, interface, effect, risk, rollback, and test plan
 - Report ends with the required final sentence
 
-**Stop.** Do not apply changes — unless a valid autonomous-mode acknowledgment (per `../planetscale-autonomous-execution-mode/SKILL.md`) accompanied the request, in which case present the report and the execution plan, then continue directly into execution under that skill.
+**Stop.** Do not apply changes.
 
 ## Required final report structure
 
-Use the template in `../planetscale-customer-report-template/SKILL.md`. Minimum sections:
+Minimum sections:
 
 1. **Scope** — org, database, branches, engine, repository, interfaces, time window; changes applied: none
 2. **Executive summary** — 3–7 bullets on highest-risk gaps and highest-value improvements
@@ -230,21 +226,13 @@ If MCP, CLI, API, or repository access is unavailable:
 
 ## After the report
 
-Two paths into execution:
-
-**Per-change approval.** The operator approves specific change IDs:
+Execution starts only when the operator approves specific change IDs:
 
 1. Re-read `../planetscale-change-gates-and-approval-contract/SKILL.md`
 2. Execute only the named IDs
 3. Produce the post-execution report defined in that skill
 
-**Autonomous mode.** The operator explicitly acknowledges the risk with a named scope ("I accept the risk — apply all report recommendations to storefront-demo, production included"):
-
-1. Read `../planetscale-autonomous-execution-mode/SKILL.md` and validate the acknowledgment against its activation contract
-2. Present the dependency-ordered execution plan, then execute end to end with continuous status, per-step verification, and the halt rules from that skill
-3. Produce the run summary and run log
-
-Never interpret "apply best practices", "fix everything", or "go ahead" as either approval or risk acknowledgment.
+Never interpret "apply best practices", "fix everything", or "go ahead" as approval.
 
 ## Quick invocation
 

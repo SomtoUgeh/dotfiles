@@ -4,7 +4,7 @@
 
 POST to `https://challenges.cloudflare.com/turnstile/v0/siteverify` with server-only `secret` and the submitted `response` token. Optional fields include `remoteip` and a UUID `idempotency_key` for retrying the same verification request.
 
-Use the [shared verifier](../../../turnstile-spin/templates/verify-turnstile.ts) and [implementation workflow](../../../turnstile-spin/SKILL.md). Validate HTTP status and the JSON response, require `success: true`, and verify the expected hostname and action for this endpoint. Treat missing configuration, malformed responses, transport errors, token expiry, and duplicates as verification failures. Business operations happen only after verification succeeds.
+Validate HTTP status and the JSON response, require `success: true`, and verify the expected hostname and action for this endpoint. Treat missing configuration, malformed responses, transport errors, token expiry, and duplicates as verification failures. Business operations happen only after verification succeeds.
 
 Do not trust forwarded IP headers from arbitrary clients. Set `remoteip` only when the deployment's trusted proxy provides it. `cdata` is caller-controlled context, not authorization. Log error codes and internal correlation IDs rather than tokens, secrets, or complete verification bodies.
 
@@ -16,6 +16,6 @@ Use success, error, expiration, and timeout callbacks to update form state. Get 
 
 ## Widget management
 
-Account API tokens manage sitekeys and allowed hostnames; they are separate from Siteverify secrets. Discover existing widgets before creating one and preserve unrelated widget settings when updating. The shared skill's scripts implement this workflow.
+Account API tokens manage sitekeys and allowed hostnames; they are separate from Siteverify secrets. Discover existing widgets before creating one and preserve unrelated widget settings when updating.
 
 [Siteverify contract](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) · [Client rendering](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/)

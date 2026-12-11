@@ -34,7 +34,7 @@ do not combine two implementation checklists.
    behavior. Report any accessibility-driven deviation and unverified states.
 
 If Figma access is unavailable, work from a supplied export through
-`image-to-code` when that can satisfy the request. Explain which design data is
+`build-design` when that can satisfy the request. Explain which design data is
 missing rather than inventing exact tokens or hidden behavior.
 
 ## Reference

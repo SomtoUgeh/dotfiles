@@ -98,7 +98,7 @@ Lead with actionable findings ordered by severity, then the validation performed
 and material coverage limits. If no findings survived verification, say so and
 state what was checked; do not imply exhaustive proof of correctness.
 
-Default output is the conversation. Update `prd.json` or create `file-todos`
+Default output is the conversation. Update `prd.json` or create todo files
 only when that tracking output was requested. Record findings without silently
 changing story completion or accepting new scope. Never post on a PR unless
 explicitly asked to comment on that PR.

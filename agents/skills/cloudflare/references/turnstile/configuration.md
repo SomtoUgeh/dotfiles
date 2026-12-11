@@ -1,7 +1,5 @@
 # Turnstile configuration
 
-Use [turnstile-spin](../../../turnstile-spin/SKILL.md) for provisioning, deployment-specific secrets, and validation.
-
 - Sitekeys are public; secrets remain on the server. Use separate production and development configuration and Cloudflare's documented test key pairs for automated tests.
 - Allowed hostnames must match the application. Do not grant an arbitrary wildcard merely to make a local test pass.
 - Managed, Non-interactive, and Invisible are widget modes. `size` accepts `normal`, `compact`, or `flexible`, not `invisible`. Normal size is 300×65 px and compact is 150×140 px; reserve layout space appropriately.

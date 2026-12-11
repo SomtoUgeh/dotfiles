@@ -183,19 +183,6 @@ class SkillTests(unittest.TestCase):
                 parsed = tomlkit.parse(agent.read_text())
                 self.assertTrue(parsed.get("developer_instructions"))
 
-    def test_documented_todo_dependency_check(self):
-        content = (REPO / "agents/skills/file-todos/references/schema-and-lifecycle.md").read_text()
-        section = content.split("**To verify blockers are complete before starting:**", 1)[1]
-        command = section.split("```bash\n", 1)[1].split("```", 1)[0]
-        with tempfile.TemporaryDirectory() as directory:
-            todos = Path(directory) / "todos"
-            todos.mkdir()
-            (todos / "001-complete-p1-first.md").touch()
-            (todos / "002-ready-p2-second.md").touch()
-            result = subprocess.run(["bash", "-c", command], cwd=directory, text=True, capture_output=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.splitlines(), ["Issue 002 not complete", "Issue 003 not complete"])
-
     def test_library_frontmatter_and_local_links(self):
         skills = sorted((REPO / "agents/skills").glob("*/SKILL.md"))
         self.assertTrue(skills)

@@ -88,8 +88,7 @@ Agent output may include, without approval:
 
 Agent output must not cross the review gate on its own: no production
 deploys, PR merges, Traffic Control enforcement, credential rotation, or
-network changes — those require human action or a standing authorization
-per `../planetscale-autonomous-execution-mode/SKILL.md`.
+network changes — those require human action.
 
 ## Webhook receiver requirements
 
@@ -128,9 +127,7 @@ For Vitess:
 4. Open a pull request with fingerprint, metrics, and expected effect.
 5. Open the deploy request — the DR and PR together are the reviewable
    unit; opening them requires no approval.
-6. Deploy on human approval, or autonomously under a standing
-   authorization that allowlists this deploy class
-   (`../planetscale-autonomous-execution-mode/SKILL.md`).
+6. Deploy on human approval.
 
 For Postgres:
 
