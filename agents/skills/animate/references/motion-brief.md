@@ -1,17 +1,10 @@
----
-name: motion-brief
-description: "Create a motion brief or interview when explicitly requested to decide or stress-test an animation. Resolve material choices and use labelled defaults; routine implementation uses animate."
-metadata:
-  short-description: Settle material motion decisions and record a usable brief
----
-
 # Motion Brief
 
-Use this skill for an explicitly requested motion brief or interview. Establish the purpose and material behavior of one animation, then record a usable brief. Routine animation implementation can use `animate` and existing defaults without opening an interview.
+Use this skill for an explicitly requested motion brief or interview. Establish the purpose and material behavior of one animation, then record a usable brief. Routine animation implementation can use the [animate skill](../SKILL.md) and existing defaults without opening an interview.
 
 Animations get rebuilt three times not because the code was wrong but because nobody decided what the motion was for. This skill front-loads that decision. **It does not write the animation.** The brief is the deliverable for interview-only requests. If implementation is already explicitly authorized, use the agreed decisions and continue without asking for the same approval again.
 
-Follow the [canonical motion policy](../animate/references/canonical-policy.md). Values below are starting points, not universal requirements.
+Follow the [canonical motion policy](canonical-policy.md). Values below are starting points, not universal requirements.
 
 ## The three rules
 
@@ -112,4 +105,4 @@ Record defaults as **assumed** so the user can revise them without another inter
 
 ## Companion skills
 
-If installed: `animate` implements the brief, `review-animations` audits what came out, `animation-vocabulary` names an effect the user is describing loosely.
+The [animate skill](../SKILL.md) implements the brief, [review-animations](../../review-animations/SKILL.md) audits what came out, and [animation-vocabulary.md](animation-vocabulary.md) names an effect the user is describing loosely.

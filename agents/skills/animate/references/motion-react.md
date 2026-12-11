@@ -1,10 +1,3 @@
----
-name: motion-react
-description: "Build or debug Motion for React (motion/react, formerly Framer Motion): exits, layout/shared-element transitions, springs, motion values, height changes, and drag gestures."
-metadata:
-  short-description: Build and debug Motion for React animations (animations.dev)
----
-
 # Motion for React
 
 The Framer Motion module of Emil Kowalski's *Animations on the Web* course ([animations.dev](https://animations.dev/)), as a working reference.
@@ -18,7 +11,7 @@ migration; changes between major versions go beyond renaming imports.
 import { motion, AnimatePresence } from "motion/react";  // was "framer-motion"
 ```
 
-For the component builds — feedback popover, multi-step flow, trash interaction, interactive graph, App Store card — load **[RECIPES.md](RECIPES.md)**.
+For the component builds — feedback popover, multi-step flow, trash interaction, interactive graph, App Store card — load **[motion-react/RECIPES.md](motion-react/RECIPES.md)**.
 
 ## Reach for it only when CSS can't
 
@@ -48,8 +41,8 @@ The cost of all this: **magic**. Complex animations come out of very little code
 engine: eligible effects can use browser animation APIs while other features
 use JavaScript. Motion values avoid React's per-frame render work, but neither
 the syntax nor the driver guarantees a frame rate. Follow the
-[canonical motion policy](../animate/references/canonical-policy.md) and use
-`animation-performance` for a measured performance problem.
+[canonical motion policy](canonical-policy.md) and use
+[animation-performance.md](animation-performance.md) for a measured performance problem.
 
 ## Transitions and springs
 

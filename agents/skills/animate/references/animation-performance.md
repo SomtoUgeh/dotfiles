@@ -1,18 +1,12 @@
----
-name: animation-performance
-description: "Diagnose measured web-animation jank, dropped frames, layout/paint cost, main-thread work, and compositor behavior. Use evidence to choose animation drivers and layers."
-metadata:
-  short-description: Diagnose animation bottlenecks with browser recordings
----
-
 # Animation Performance
 
-Follow the [canonical motion policy](../animate/references/canonical-policy.md).
+Follow the [canonical motion policy](canonical-policy.md).
 Use [Motion's performance guide](https://motion.dev/docs/performance) and the
 installed library's documentation for current behavior. This skill owns the
-measurement and diagnosis workflow; `animate` owns motion direction,
-`motion-react` and `css-animations` own implementation, and
-`animation-accessibility` owns reduced-motion behavior.
+measurement and diagnosis workflow; the [animate skill](../SKILL.md) owns motion direction,
+[motion-react.md](motion-react.md) and [css-animations.md](css-animations.md) own
+implementation, and [animation-accessibility.md](animation-accessibility.md)
+owns reduced-motion behavior.
 
 ## Establish a baseline
 

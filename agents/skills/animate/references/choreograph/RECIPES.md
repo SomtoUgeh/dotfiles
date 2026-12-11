@@ -1,6 +1,6 @@
 # Choreography Recipes
 
-Copy-ready patterns for the relationships in [SKILL.md](SKILL.md). The values are starting points, so tune them on a recording.
+Copy-ready patterns for the relationships in [choreograph.md](../choreograph.md). The values are starting points, so tune them on a recording.
 
 ## Overlap: CSS stagger with a delay variable
 

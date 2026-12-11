@@ -1,17 +1,10 @@
----
-name: animation-accessibility
-description: "Design or verify reduced-motion behavior for web animation, autoplay, loops, and smooth scrolling, including prefers-reduced-motion and framework motion settings."
-metadata:
-  short-description: Ship animations that respect reduced motion (animations.dev course)
----
-
 # Accessible Animation
 
 Animations are used to strategically improve an experience. **To some people, they degrade it.** Motion can [make people feel sick](https://www.a11yproject.com/posts/understanding-vestibular-disorders/) — vestibular disorders are real and common — or simply pull attention away from the task. That's not the experience you're building.
 
 Distilled from Emil Kowalski's *Animations on the Web* course ([animations.dev](https://animations.dev/)). This skill covers **reduced motion**: reading the user's preference and deciding what each animation becomes when it's set.
 
-Follow [../animate/references/canonical-policy.md](../animate/references/canonical-policy.md)
+Follow [canonical-policy.md](canonical-policy.md)
 for the shared motion policy. It wins if this guide conflicts with it.
 
 ## The preference
@@ -93,7 +86,7 @@ export function Sidebar({ isOpen }) {
 }
 ```
 
-Motion 13.2's built-in hook reads the preference on mount. For live preference changes, use the external-store hook and worked example in [SNIPPETS.md](SNIPPETS.md). A preference hook can also branch whole **variant sets** and gate properties CSS can't reach: skip height animation and pass `layout={false}` under `reduce`, since layout animations move things by definition.
+Motion 13.2's built-in hook reads the preference on mount. For live preference changes, use the external-store hook and worked example in [SNIPPETS.md](animation-accessibility/SNIPPETS.md). A preference hook can also branch whole **variant sets** and gate properties CSS can't reach: skip height animation and pass `layout={false}` under `reduce`, since layout animations move things by definition.
 
 ### Framer Motion — `MotionConfig` (app-wide safety net)
 
@@ -115,7 +108,7 @@ Reduce it instead of deleting it: **jump between the frames rather than animatin
 
 ## Snippets
 
-[SNIPPETS.md](SNIPPETS.md) has copy-ready recipes for the cases with a specific mechanism:
+[SNIPPETS.md](animation-accessibility/SNIPPETS.md) has copy-ready recipes for the cases with a specific mechanism:
 
 - Smooth scrolling — enable only under `no-preference`
 - Autoplaying images (GIF / animated AVIF) — static fallback via `<picture>`
@@ -126,4 +119,4 @@ Reduce it instead of deleting it: **jump between the frames rather than animatin
 
 ---
 
-For the surrounding decisions — whether to animate at all, easing, duration, springs — see the `animate` skill. For frame budget and GPU concerns, see `animation-performance`.
+For the surrounding decisions — whether to animate at all, easing, duration, springs — see the [animate skill](../SKILL.md). For frame budget and GPU concerns, see [animation-performance.md](animation-performance.md).

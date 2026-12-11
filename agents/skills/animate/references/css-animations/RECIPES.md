@@ -2,7 +2,7 @@
 
 Worked patterns from the CSS Animations module. Each one exists because of a detail that isn't obvious until it bites you — the detail is the point, not the effect.
 
-Load from [SKILL.md](SKILL.md). These are focused mechanics, not complete accessible controls. Add reduced-motion behavior and keyboard/touch access before shipping. In TSX recipes, use this typed custom-property helper:
+Load from [css-animations.md](../css-animations.md). These are focused mechanics, not complete accessible controls. Add reduced-motion behavior and keyboard/touch access before shipping. In TSX recipes, use this typed custom-property helper:
 
 ```tsx
 import type { CSSProperties } from "react";

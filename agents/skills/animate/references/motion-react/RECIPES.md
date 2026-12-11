@@ -1,6 +1,6 @@
 # Motion for React Recipes
 
-The components built in the Framer Motion module. Each is a small stack of the primitives in [SKILL.md](SKILL.md) — read them for the technique, not the markup.
+The components built in the Framer Motion module. Each is a small stack of the primitives in [motion-react.md](../motion-react.md) — read them for the technique, not the markup.
 
 ## Animated button state (loading → success)
 

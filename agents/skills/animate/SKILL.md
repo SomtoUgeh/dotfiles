@@ -1,6 +1,6 @@
 ---
 name: animate
-description: Build an animation from scratch, making the decisions in the order that determines whether it feels right — should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation. Use when asked to animate something, add motion, make a component feel alive, or build a transition. For critiquing existing motion use review-animations; for auditing a whole codebase use improve-animations.
+description: "Build web motion from scratch, deciding in the order that determines whether it feels right: should it animate at all, purpose, tool, properties, curve and duration, interruption, exit. Writes the implementation and routes to references for CSS animations, Motion for React, gestures and drag, choreographing several moving elements, reduced-motion accessibility, animation performance and jank, Apple-style fluid design, naming an effect (animation vocabulary), and motion briefs. Use when asked to animate something, add motion, build a transition, stagger or sequence elements, fix a laggy gesture, make motion accessible, or name an effect. For critiquing existing motion, finding or removing motion, or auditing a codebase use review-animations; for React Native use expo-animation."
 ---
 
 # Building Animations
@@ -13,7 +13,7 @@ When this skill is first invoked without a specific question, respond only with:
 
 Do not provide any other information until the user asks a question.
 
-A construction skill. It does ONE thing: turn a request for motion into an implementation that would survive a strict review. It does not audit a codebase (that's `improve-animations`), critique a diff (that's `review-animations`), hunt for places that could animate (that's `find-animation-opportunities`), or build for React Native (that's `animate-expo`).
+A construction skill. It does ONE thing: turn a request for motion into an implementation that would survive a strict review. It does not audit a codebase ([improve mode](../review-animations/references/improve-animations.md) of `review-animations`), critique a diff (`review-animations`), hunt for places that could animate ([find opportunities mode](../review-animations/references/find-animation-opportunities.md)), or build for React Native (`expo-animation`). It is the entry point for motion work on the web; the [References](#references) below cover the specialised cases.
 
 ## Operating Posture
 
@@ -170,13 +170,30 @@ const closedX = reduce ? 0 : '-100%';
 
 Reduced motion means **fewer and gentler** animations, not zero — keep transitions that aid comprehension, remove movement and position changes.
 
+## References
+
+The build sequence above is the default. Read one of these when the request matches; each is self-contained.
+
+| Reference | Read when |
+| --- | --- |
+| [css-animations.md](references/css-animations.md) (+ [RECIPES](references/css-animations/RECIPES.md)) | Implementing or debugging CSS transitions, keyframes, transforms, clip-path, starting styles, staggers, touch-safe hover/press feedback |
+| [motion-react.md](references/motion-react.md) (+ [RECIPES](references/motion-react/RECIPES.md)) | Building or debugging Motion for React (`motion/react`, formerly Framer Motion): exits, layout and shared-element transitions, springs, motion values, height changes, drag |
+| [gestures.md](references/gestures.md) | Drag, swipe, and sheet interactions that track the finger 1:1 and stay interruptible: drawers, swipe-to-dismiss, drag-to-reorder, pull-to-refresh, hold-to-confirm, or a gesture that lags, jumps on release, or can't be caught mid-animation |
+| [choreograph.md](references/choreograph.md) (+ [RECIPES](references/choreograph/RECIPES.md)) | Several elements animate together: what moves, in what order, how much they overlap, what stays still (staggered lists, hero entrances, view swaps, multi-step flows, morphs) |
+| [animation-accessibility.md](references/animation-accessibility.md) (+ [SNIPPETS](references/animation-accessibility/SNIPPETS.md)) | Designing or verifying reduced-motion behavior for animation, autoplay, loops, and smooth scrolling, including `prefers-reduced-motion` and framework motion settings |
+| [animation-performance.md](references/animation-performance.md) | Measured jank, dropped frames, layout/paint cost, main-thread work, compositor behavior; choosing animation drivers and layers from evidence |
+| [apple-design.md](references/apple-design.md) | Apple-style fluid, physical motion for the web: gesture-driven UI, springs, momentum, interruptible transitions, translucent materials, typography, design foundations |
+| [animation-vocabulary.md](references/animation-vocabulary.md) | The user describes a motion effect loosely ("the bouncy thing when a popover opens") and needs the exact term; naming an effect, not building one |
+| [motion-brief.md](references/motion-brief.md) | Only when a motion brief or interview is explicitly requested to decide or stress-test an animation |
+| [canonical-policy.md](references/canonical-policy.md) | Shared motion policy; wins over any conflicting rule in the references |
+
 ## Recipes
 
 For ready-to-build implementations of the common cases — button press, dropdown, tooltip, modal, drawer, toast, accordion, stagger, hold-to-confirm, tab indicator, scroll reveal, drag-to-dismiss — see [RECIPES.md](RECIPES.md). Load it whenever the request matches one of those components; start from the recipe rather than from a blank file.
 
 ## Never Ship
 
-Self-check before you finish. Each of these is an automatic block in `review-animations`:
+Self-check before you finish. Each of these is an automatic block in [`review-animations`](../review-animations/SKILL.md):
 
 | Never | Instead |
 | --- | --- |

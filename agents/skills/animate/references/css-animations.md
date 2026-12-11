@@ -1,18 +1,11 @@
----
-name: css-animations
-description: "Implement or debug CSS transitions, keyframes, transforms, clip-path, starting styles, staggers, and touch-safe hover/press feedback. Use animate for overall motion direction."
-metadata:
-  short-description: Animate with CSS the way the animations.dev course teaches
----
-
 # CSS Animations
 
 The CSS Animations module of Emil Kowalski's *Animations on the Web* course ([animations.dev](https://animations.dev/)), as a working reference. The animation driver here is CSS; recipes can use JavaScript or React for state and lifecycle.
 
-Follow [../animate/references/canonical-policy.md](../animate/references/canonical-policy.md)
+Follow [canonical-policy.md](canonical-policy.md)
 for the shared motion policy. It wins if this guide conflicts with it.
 
-For the worked patterns (hover reveals, toast stacks, text reveals, orbits, clip-path effects), load **[RECIPES.md](RECIPES.md)**.
+For the worked patterns (hover reveals, toast stacks, text reveals, orbits, clip-path effects), load **[css-animations/RECIPES.md](css-animations/RECIPES.md)**.
 
 ## Is CSS the right tool?
 
@@ -155,7 +148,7 @@ Shapes include `circle()`, `ellipse()`, `polygon()`, and `url()` for an SVG path
 - `inset(100%)` — fully hidden.
 - `inset(0 50% 0 0)` — right half hidden.
 
-Once you can hide half of an element on any axis and animate the boundary, you have comparison sliders, text masks, image reveals, seamless tab highlights, theme-switch wipes, and hold-to-delete. All of them are in [RECIPES.md](RECIPES.md).
+Once you can hide half of an element on any axis and animate the boundary, you have comparison sliders, text masks, image reveals, seamless tab highlights, theme-switch wipes, and hold-to-delete. All of them are in [css-animations/RECIPES.md](css-animations/RECIPES.md).
 
 ## Hover belongs to pointers
 

@@ -1,19 +1,6 @@
----
-name: choreograph
-description: Coordinate several elements that animate together — decide what moves, in what order, how much they overlap, and what stays still — so a group reads as one intentional motion instead of a pile of separate animations. Use when building or fixing a staggered list, a hero entrance, a view swap inside a container, a multi-step flow, an element leaving while its siblings close the gap, a morph between rich states, or any interaction with several moving parts (icon + background + lines, panel + content, items flying into a target). Triggers on — stagger, sequence, choreography, "one after another", crossfade, AnimatePresence mode, hero entrance, multi-step, useAnimate, "feels mechanical", "too much going on", "feels slow to open".
----
-
 # Choreographing Motion
 
-## Initial Response
-
-When this skill is first invoked without a specific question, respond only with:
-
-> I'm ready to choreograph your animations, my knowledge comes from Emil Kowalski's animation philosophy.
-
-Do not provide any other information until the user asks a question.
-
-This skill handles the relationships *between* animations: order, overlap, timing and stillness. A single animation's easing, duration and origin belong to `animate`. Whether something should animate at all is `find-animation-opportunities` or `remove-animations`. Once two or more things move in response to the same event, the decisions here apply.
+This skill handles the relationships *between* animations: order, overlap, timing and stillness. A single animation's easing, duration and origin belong to the [animate skill](../SKILL.md). Whether something should animate at all is the [find opportunities](../../review-animations/references/find-animation-opportunities.md) or [remove animations](../../review-animations/references/remove-animations.md) mode of `review-animations`. Once two or more things move in response to the same event, the decisions here apply.
 
 ## Operating Posture
 
@@ -81,7 +68,7 @@ Then a fifth option that isn't a timing at all:
 
 Sequence only when overlap would look wrong:
 
-- **Two rich states in a container that changes size in both dimensions.** Morphing between two dense views (a Dynamic Island-style container that changes width *and* height) looks chaotic when both are visible. The old content leaves before the new content starts (`mode="wait"`). If you want a crossfade here anyway, use the duplicate-view technique in [RECIPES.md](RECIPES.md).
+- **Two rich states in a container that changes size in both dimensions.** Morphing between two dense views (a Dynamic Island-style container that changes width *and* height) looks chaotic when both are visible. The old content leaves before the new content starts (`mode="wait"`). If you want a crossfade here anyway, use the duplicate-view technique in [choreograph/RECIPES.md](choreograph/RECIPES.md).
 - **One element would visibly pass through another.** If items fly into a container whose front face is drawn above them, show the front only when the items have almost landed. Time it with a delay, not with a full sequence.
 - **Drawing has a cause and an effect.** A checkbox square draws, and *then* the checkmark draws. The second starts just before the first ends, and both need `forwards` (or `both`) so they hold their end state.
 
@@ -128,7 +115,7 @@ Collapse the choreography; don't just shorten it. Under `prefers-reduced-motion:
 
 ## Implementation
 
-Pick the lightest tool that can express the relationships. Recipes for each are in [RECIPES.md](RECIPES.md).
+Pick the lightest tool that can express the relationships. Recipes for each are in [choreograph/RECIPES.md](choreograph/RECIPES.md).
 
 - **CSS:** a per-item `--delay` custom property with shrinking gaps, on a keyframe with `animation-fill-mode: both` so delayed items don't flash their final state first. Best for one-shot entrances.
 - **Motion, declarative:** variants with `delayChildren: stagger(...)` on the parent. `stagger` takes `from` and `ease`, which give you non-uniform delays for free. Use this for groups that enter and exit with React state.
