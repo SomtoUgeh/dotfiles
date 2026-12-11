@@ -118,7 +118,7 @@ record setup evidence, not continuous health guarantees.
 | --- | --- | --- |
 | shadcn/ui components, registries, presets, and DESIGN.md systems | Shared `shadcn` | Vercel plugin `shadcn` |
 | Screenshot / image implementation | Shared `build-design` | Product Design `image-to-code` |
-| Figma implementation | Native Figma `figma-design-to-code` when available; shared `implement-design` otherwise | Shared skill is only a fallback |
+| Figma implementation | Native Figma `figma-design-to-code` when available; shared `build-design` otherwise | Shared skill is only a fallback |
 | Stripe integration | Dedicated Stripe `stripe-best-practices` when available; current official Stripe docs otherwise | Build Web Apps `stripe-best-practices` |
 | Delegation and integration | p3-stack `p3-mode` delegation rules; `swarm` for parallel workers | Provider-specific delegation workflows |
 | Problem shaping | Shared `shaping` | Duplicate brainstorming methods |

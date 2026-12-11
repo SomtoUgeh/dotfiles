@@ -9,11 +9,11 @@ This skill turns a design into code that matches it. It reads the design at its 
 
 The design decides. Values come from the design file, never from your taste or a pattern you liked elsewhere. A change the design does not show is a deviation, and a deviation is the user's call.
 
-It owns no domain rules. Where the design breaks one, build it as designed and report the conflict with its owner. Contrast is a requirement in `better-accessibility` and a measurement in `better-colors`. Focus and semantics are `better-accessibility`, type is `better-typography` and spacing and structure are `better-layout`. Palette is `better-colors`, copy is `better-writing` and surfaces, icons and motion are `better-ui`. Reviewing finished work is `interface-review`, exploring alternatives is `variant` and stress testing a component is `break`.
+It owns no domain rules. Where the design breaks one, build it as designed and report the conflict with its owner. Contrast is a requirement in the [accessibility reference](../better-interface/references/better-accessibility.md) and a measurement in the [colors reference](../better-interface/references/better-colors.md). Focus and semantics are accessibility, type is the [typography reference](../better-interface/references/better-typography.md) and spacing and structure are the [layout reference](../better-interface/references/better-layout.md). Palette is colors, copy is `better-writing` and surfaces, icons and motion are the [UI polish reference](../better-interface/references/better-ui.md). Reviewing finished work is [`better-interface`](../better-interface/SKILL.md), including its [diff mode](../better-interface/references/interface-review.md). Exploring alternatives is `variant` and stress testing a component is `break-ui`.
 
 ## 1. Read the design at its source
 
-A Figma link means the Figma MCP. Search the available and deferred tools for `figma` before saying it is unavailable, since the server often sits under a name you did not expect. A server that lists only an authenticate tool is connected but signed out, so ask the user to authenticate. With no Figma tool at all, ask the user to connect one, and do not build from memory or guesswork meanwhile. [figma.md](figma.md) holds which tools to call and what each returns.
+A Figma link means the Figma MCP. Where the runtime has an installed Figma plugin workflow, such as `figma-design-to-code`, prefer it as the one Figma-to-code workflow and do not run two implementation checklists. Respect the active Figma tool's schema and prerequisites, and keep this skill's project mapping, scope and comparison around it. Search the available and deferred tools for `figma` before saying it is unavailable, since the server often sits under a name you did not expect. A server that lists only an authenticate tool is connected but signed out, so ask the user to authenticate. With no Figma tool at all, ask the user to connect one, and do not build from memory or guesswork meanwhile. [figma.md](figma.md) holds which tools to call and what each returns.
 
 A screenshot or exported image has no values to read. Sizes are ratios to the capture, so state the scale you assumed and treat every measurement as an estimate. Ask for the Figma link when one exists, since it replaces the whole estimate.
 
@@ -34,6 +34,8 @@ Read the project's tokens and component library before writing anything. Then ma
 | A component instance with no project equivalent | Plain markup in place, listed as a deviation, and ask whether a component should exist |
 | A one-off group of layers | Plain markup in place, not a new component |
 
+Follow design annotations and label any behavior you inferred. Resolve a material conflict between the design and the existing product by asking, never by silently overriding either.
+
 Never add a token, a component variant or an arbitrary value to hit a number. Stop and ask which way to go when rounding would visibly change the design. That means more than 2px on spacing or size, or a color landing on a different step.
 
 Check what data the design needs and wire it to what exists. Where the backend for part of it does not exist yet, build that part as UI fed by props and name it in the report as unwired.
@@ -50,6 +52,8 @@ Render the build at each frame's width beside the design screenshot and walk it 
 
 With a browser at hand, screenshot each width and compare. Without one, hand over the local URL with the widths to check and say the comparison is unverified. Do not report a match you did not look at.
 
+Check assets, typography, interactions, focus and responsive behavior, not only spacing. Report any accessibility-driven deviation and every state you could not verify.
+
 Fix every mismatch you caused, then compare again. This step is done when every remaining difference is a rounding or a question.
 
 ## 5. Report and stop
@@ -64,7 +68,7 @@ Then list, one line each, and omit a list with nothing in it:
 
 - **Unwired.** What renders from props until the backend exists.
 - **Missing states.** What the design does not draw.
-- **Domain conflicts.** Where the design breaks a rule, with the owning skill.
+- **Domain conflicts.** Where the design breaks a rule, with the owning reference or skill.
 
 Close by saying where the build is running and at which widths you compared.
 

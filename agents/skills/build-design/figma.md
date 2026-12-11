@@ -27,3 +27,5 @@ A design context flagged as sparse is a summary, not values. Read the visible ch
 - **Downloaded assets over Figma URLs.** Asset URLs from the server expire. Save each asset into the project the way the design context says, and leave no Figma URL in code.
 
 The screenshot is the target you compare against. It is never an asset in the build.
+
+For connection and tool behavior the active schema does not explain, use the [official Figma MCP documentation](https://developers.figma.com/docs/figma-mcp-server/).

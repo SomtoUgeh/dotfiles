@@ -61,7 +61,7 @@ Keep one default owner for overlapping skills:
   Product Design's `image-to-code` copy stays disabled; its other workflows
   and tools remain available.
 - Figma's native design-to-code skill owns its integration. Shared
-  `implement-design` is a short fallback for tools without that skill.
+  `build-design` covers Figma for tools without that skill.
 - The dedicated Stripe plugin owns Stripe guidance; the older Build Web Apps
   copy is disabled. Shared instructions also load the tracked
   [Stripe compatibility reference](skills/research/references/stripe-compatibility.md)
