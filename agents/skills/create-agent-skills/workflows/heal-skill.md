@@ -1,8 +1,3 @@
----
-name: heal-skill
-description: Correct a skill whose instructions, paths, commands, or external API guidance were shown to be wrong or stale.
----
-
 # Heal a Skill
 
 Repair the invoked skill and its supporting resources from concrete failure evidence or current authoritative documentation.
@@ -11,7 +6,7 @@ Repair the invoked skill and its supporting resources from concrete failure evid
 
 Use the invoked skill path supplied by the active skill catalog or loader. If it is unavailable, search the configured skill roots and the current repository for an exact `name:` match. Never assume the current directory contains `./skills/<name>`. Use the user's current message and conversation context as inputs; do not depend on harness-specific variables.
 
-For questions, progress tracking, delegation, or related skills, use the active runtime equivalents in [RUNTIME_TOOLS.md](../RUNTIME_TOOLS.md) when available, with a plain-language fallback when a mapped capability is absent.
+For questions, progress tracking, delegation, or related skills, use the active runtime equivalents in [RUNTIME_TOOLS.md](../../RUNTIME_TOOLS.md) when available, with a plain-language fallback when a mapped capability is absent.
 
 ## Workflow
 

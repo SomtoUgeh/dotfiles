@@ -1,6 +1,6 @@
 ---
 name: create-agent-skills
-description: Create, audit, verify, and repair shared agent skills and their scripts, templates, and references across Codex, Claude Code, and OpenCode. Use when authoring or maintaining SKILL.md resources.
+description: Create, audit, verify, and repair shared agent skills and their scripts, templates, and references across Codex, Claude Code, and OpenCode. Also repairs a skill whose instructions, paths, commands, or API guidance proved wrong or stale. Use when authoring or maintaining SKILL.md resources, or healing a skill that gave wrong guidance.
 ---
 
 # Create and Maintain Agent Skills
@@ -29,6 +29,7 @@ Use YAML frontmatter and Markdown headings. Keep portable instructions in the sh
 | Add an output template | [Template](workflows/add-template.md) |
 | Add a workflow | [Workflow](workflows/add-workflow.md) |
 | Split an existing skill | [Router extraction](workflows/upgrade-to-router.md) |
+| Repair a skill that gave wrong or stale guidance | [Heal skill](workflows/heal-skill.md) |
 | Discuss skill design | [Guidance](workflows/get-guidance.md) |
 
 ## Authoring Tools
