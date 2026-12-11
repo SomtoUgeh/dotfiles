@@ -1,12 +1,3 @@
----
-name: prisma-cli
-description: "Run or explain Prisma CLI setup, client generation, migrations, database operations, and Studio. Use for Prisma commands rather than application query design."
-license: MIT
-metadata:
-  author: prisma
-  version: "7.0.0"
----
-
 # Prisma CLI Reference
 
 Complete reference for all Prisma CLI commands. This skill provides guidance on command usage, options, and best practices for Prisma ORM 7.x.
@@ -222,25 +213,23 @@ import 'dotenv/config'
 
 See individual rule files for detailed command documentation:
 
-```
-references/init.md           - Project initialization
-references/generate.md       - Client generation
-references/dev.md            - Local development database
-references/db-pull.md        - Database introspection
-references/db-push.md        - Schema push
-references/db-seed.md        - Database seeding
-references/db-execute.md     - Raw SQL execution
-references/migrate-dev.md    - Development migrations
-references/migrate-deploy.md - Production migrations
-references/migrate-reset.md  - Database reset
-references/migrate-status.md - Migration status
-references/migrate-resolve.md - Migration resolution
-references/migrate-diff.md   - Schema diffing
-references/studio.md         - Database GUI
-references/validate.md       - Schema validation
-references/format.md         - Schema formatting
-references/debug.md          - Debug info
-```
+- [init.md](init.md): Project initialization
+- [generate.md](generate.md): Client generation
+- [dev.md](dev.md): Local development database
+- [db-pull.md](db-pull.md): Database introspection
+- [db-push.md](db-push.md): Schema push
+- [db-seed.md](db-seed.md): Database seeding
+- [db-execute.md](db-execute.md): Raw SQL execution
+- [migrate-dev.md](migrate-dev.md): Development migrations
+- [migrate-deploy.md](migrate-deploy.md): Production migrations
+- [migrate-reset.md](migrate-reset.md): Database reset
+- [migrate-status.md](migrate-status.md): Migration status
+- [migrate-resolve.md](migrate-resolve.md): Migration resolution
+- [migrate-diff.md](migrate-diff.md): Schema diffing
+- [studio.md](studio.md): Database GUI
+- [validate.md](validate.md): Schema validation
+- [format.md](format.md): Schema formatting
+- [debug.md](debug.md): Debug info
 
 ## How to Use
 

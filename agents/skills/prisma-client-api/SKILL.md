@@ -1,6 +1,6 @@
 ---
 name: prisma-client-api
-description: "Write or debug Prisma Client queries, filters, CRUD operations, transactions, and client configuration."
+description: "Write or debug Prisma Client queries, filters, CRUD operations, relations, transactions, and client configuration. Also covers the Prisma CLI: init, generate, migrate dev/deploy/reset/status/diff/resolve, db push/pull/seed/execute, Studio, and prisma config setup. Use for Prisma 7 application queries and for Prisma commands, migrations, and schema workflows."
 license: MIT
 metadata:
   author: prisma
@@ -13,6 +13,10 @@ Complete API reference for Prisma Client. This skill provides guidance on model 
 
 Match `@prisma/client`, the Prisma CLI, and the selected driver adapter at the same stable 7.x version. The currently verified compatible target is `7.10.0`; avoid an unbounded `latest` install while it selects the Prisma 8 release candidate.
 
+## Prisma CLI and migrations
+
+For Prisma commands (`init`, `generate`, `migrate *`, `db *`, `dev`, `studio`, `validate`, `format`, `debug`), setup, config (`prisma7.config.ts`), and Prisma 7 flag changes, read [references/cli/README.md](references/cli/README.md) first, then the per-command file it links. Use it for running or explaining CLI commands rather than application query design; use the rules below for Client queries.
+
 ## When to Apply
 
 Reference this skill when:
@@ -22,6 +26,7 @@ Reference this skill when:
 - Working with relations
 - Using transactions
 - Configuring client options
+- Running Prisma CLI commands, migrations, or client generation (see [CLI reference](references/cli/README.md))
 
 ## Rule Categories by Priority
 
