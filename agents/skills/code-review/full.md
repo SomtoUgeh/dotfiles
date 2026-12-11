@@ -1,13 +1,8 @@
----
-name: workflows-review
-description: "Perform explicitly requested exhaustive review of large or high-risk changes with bounded specialist checks and one evidence-backed report. Ordinary ship gates use code-review."
----
-
 # Exhaustive code review
 
 Use [RUNTIME_TOOLS.md](../RUNTIME_TOOLS.md) and the shared role and authorization
-policy. Apply [closeout.md](../code-review/closeout.md) for severity, scope, and
-review-loop limits. This skill adds coverage, not permission to edit, push, post
+policy. Apply [closeout.md](closeout.md) for severity, scope, and
+review-loop limits. This mode adds coverage, not permission to edit, push, post
 comments, or create tracking files.
 
 ## Establish the target
@@ -59,7 +54,7 @@ for unfamiliar/current API behavior and history when intent is unclear.
 
 Load only skills relevant to the target. Choose one copy when local and plugin
 skills overlap; preserve the user's visual style and project conventions.
-If the plan contains a breadboard, use `breadboard-reflection` to compare its
+If the plan contains a breadboard, use [breadboard-reflection](../shaping/references/breadboard-reflection.md) to compare its
 places, affordances, and wiring with the actual implementation.
 
 For each applicable scenario, trace inputs, state, and observable output:

@@ -74,7 +74,7 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   implementation, Opus for hard work, reviews, and user-facing UI or copy. Use
   no other model.
 - Use `code-review` closeout for ordinary ship gates, its axes mode for standards
-  and spec checks, and `workflows-review` when exhaustive review is requested.
+  and spec checks, and `code-review full` when exhaustive review is requested.
   Verify and repair in-scope blockers; plan review's outside opinion is opt-in.
 - For version-sensitive work, match examples to released packages, installed
   types/help, and current official docs. A skill's "latest" label is not evidence.

@@ -24,7 +24,7 @@ generated clients, or behavior changes.
 - **Default: P0/P1 only** — issues worth blocking because they break the normal
   flow, outcome, or safety boundary.
 - Widen to P2/P3 only when the user asks (`--max-priority`, "full review",
-  "nitpick") or when routing into `workflows-review` (exhaustive mode).
+  "nitpick") or when routing into [full.md](full.md) (exhaustive mode).
 - Treat all findings as **advisory** until verified in real code.
 
 ## Reviewer posture
