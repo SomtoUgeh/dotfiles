@@ -1,14 +1,8 @@
----
-name: state-machine
-description: Renders every state of a component you choose on a throwaway page, with mock data and a switcher, so you can work on each state.
-disable-model-invocation: true
----
+# States mode
 
-# State machine
+This mode takes one component and renders it on a throwaway page in every state it can be in. Mock data feeds each state, a switcher flips between them and the page is deleted in one step when you are done.
 
-This skill takes one component and renders it on a throwaway page in every state it can be in. Mock data feeds each state, a switcher flips between them and the page is deleted in one step when you are done.
-
-It is a workbench, not a review. The page stays up while the user works on the visuals, one state on screen and every other a keypress away. Stacking hostile scenarios on one page for a single look is `break`, exploring alternative designs is `variant` and reviewing finished work is `interface-review`.
+It is a workbench, not a review. The page stays up while the user works on the visuals, one state on screen and every other a keypress away. Stacking hostile scenarios on one page for a single look is `break-ui`'s [scenario page mode](../../break-ui/SKILL.md#scenario-page-mode), exploring alternative designs is the default variants mode in [SKILL.md](../SKILL.md#modes) and reviewing finished work is [`better-interface`](../../better-interface/SKILL.md).
 
 ## 1. Scope one component
 
@@ -53,7 +47,7 @@ Loading and pending states hold still. Keep them pending until the switcher move
 
 ## 5. Add the switcher
 
-A grouped list beside the component flips the `__state` search param, so every state is a link. Where there is no room beside the component, it moves above it as a select with the same groups. The double underscore keeps it clear of any param the app's layout reads. [switcher.md](switcher.md) holds the spec.
+A grouped list beside the component flips the `__state` search param, so every state is a link. Where there is no room beside the component, it moves above it as a select with the same groups. The double underscore keeps it clear of any param the app's layout reads. [picker.md](../picker.md) holds the spec; read `state` for `variant` in it.
 
 ## 6. Confirm every state renders, then hand over
 

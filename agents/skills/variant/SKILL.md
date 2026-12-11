@@ -1,6 +1,6 @@
 ---
 name: variant
-description: Builds multiple variants of a component you're working on and helps you iterate and pick one.
+description: Builds multiple variants of a component you're working on behind a picker and helps you iterate and pick one. Also runs prototype mode, for isolated, fully working explorations of motion and interaction, and states mode, which renders every state of one component with mock data behind a switcher.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,17 @@ disable-model-invocation: true
 
 This skill takes one described piece of UI and builds three versions that differ on purpose. They go behind a picker in the real page, so you can flip between them and choose.
 
-It produces candidates and never ranks them. Reviewing existing UI is `interface-review` and `better-interface`, stress testing one component is `break` and working through a component's states is `state-machine`.
+It produces candidates and never ranks them. Reviewing existing UI is [`better-interface`](../better-interface/SKILL.md) and its [diff mode](../better-interface/references/interface-review.md), and stress testing one component is `break-ui`.
+
+## Modes
+
+All three render a throwaway page with a picker. Pick by what the user wants to look at.
+
+- **Variants (default).** Several different designs of one piece, hosted in the real page. The rest of this file.
+- **Prototype.** Several genuinely different, fully working versions in an isolated prototype surface, where motion and interaction model are the axes or no real page can host the piece. Never touches production code until a winner is promoted. Read [references/prototype.md](references/prototype.md).
+- **States.** Every state of one existing component, fed with mock data and flipped with a switcher, so the user can work on each state's visuals. A workbench rather than a design exploration. Read [references/state-machine.md](references/state-machine.md).
+
+The picker spec for all three is [picker.md](picker.md).
 
 ## Different answers, not different tints
 
@@ -16,17 +26,17 @@ Each variant is a different answer to the same brief, on an axis this collection
 
 | Axis | Owner | What varies |
 | --- | --- | --- |
-| Structure | `better-layout` | Grouping, order, column count, what collapses |
-| Density | `better-layout` | Spacing scale, how much fits |
-| Emphasis | `better-colors` | Where filled color goes, what recedes |
-| Type | `better-typography` | Scale steps, weight contrast, measure |
+| Structure | [layout reference](../better-interface/references/better-layout.md) | Grouping, order, column count, what collapses |
+| Density | [layout reference](../better-interface/references/better-layout.md) | Spacing scale, how much fits |
+| Emphasis | [colors reference](../better-interface/references/better-colors.md) | Where filled color goes, what recedes |
+| Type | [typography reference](../better-interface/references/better-typography.md) | Scale steps, weight contrast, measure |
 | Voice | `better-writing` | Labels, tone, how much copy |
 
 Pick **one primary axis** and give each variant a different position on it. The axis names the picker's group heading. Secondary choices follow from it rather than varying on their own. A dense variant may need a smaller type step, and that is coherence, not a second axis.
 
 ## The floor every variant clears
 
-Before a variant enters the picker it clears `better-interface`'s escalation triggers, which are:
+Before a variant enters the picker it clears the escalation triggers in [`better-interface`](../better-interface/SKILL.md#6-rank-by-user-impact), which are:
 
 - Every control has an accessible name and a visible focus indicator.
 - Keyboard reaches everything a pointer does.

@@ -1,6 +1,6 @@
 # The picker
 
-The control that switches variants. It sits beside the thing being judged, so build the spec below and leave it alone.
+The control that switches variants, or states in states mode. It sits beside the thing being judged, so build the spec below and leave it alone. In states mode read `state` for `variant`: the param is `__state`, the groups come from the state groups and the labels read `States` and `State`. Everything else is identical.
 
 ## Deliberately outside the design system
 
@@ -20,6 +20,7 @@ Variants sit in a vertical list under the group headings from **Name the axis be
 - It sets a `__variant` search param and reads the active variant back from it. The URL is the source of truth, so every variant is a link.
 - The arrow keys, up and down or left and right, step through every variant in list order, across groups.
 - `H` hides and shows the picker, list and select alike, for screenshots and screen recordings.
+- `R` replays the active variant, see [Replay](#replay).
 - Key handling ignores events with a modifier key, events already `defaultPrevented` and events from inputs, textareas, selects and contenteditable elements.
 - The active button carries `aria-pressed="true"` and scrolls into view inside the list. The list carries a label, and each group is a `role="group"` labelled by its heading.
 - The piece switches instantly and keeps the scroll position. Only the active label eases its font weight.
@@ -203,3 +204,7 @@ The list's 6px padding keeps its own scrolling from clipping focus rings. The re
 ```
 
 `all: unset` keeps the project's global button, nav and select styles out. In a framework, keep the class names and the structure and change only the rendering syntax.
+
+## Replay
+
+Only where at least one variant has an entrance or state animation worth re-triggering. `R` re-mounts the active variant without switching, so its entrance runs again. Switching to a variant also re-mounts it. A static comparison gets no replay.
