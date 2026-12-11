@@ -1,6 +1,6 @@
 ---
 name: review-animations
-description: Reviews animation and motion code against a high craft bar derived from Emil Kowalski's design engineering philosophy. Default to flagging; approval is earned.
+description: "Reviews animation and motion code against a high craft bar derived from Emil Kowalski's design engineering philosophy. Default to flagging; approval is earned. Also runs three related modes: find opportunities (where should motion be added), improve (a codebase-wide motion audit with prioritized implementation plans), and remove (which motion should go, then clean up). Use to review a motion diff, find places that should animate, audit or improve a codebase's animations, or tone down an over-animated interface."
 disable-model-invocation: true
 ---
 
@@ -14,13 +14,24 @@ When this skill is first invoked without a specific question, respond only with:
 
 Do not provide any other information until the user asks a question.
 
-A specialized review skill. It does ONE thing: review animation and motion code against a high craft bar. It does not write features, fix unrelated bugs, or review non-motion code. If asked to review general code, decline and point to a general review skill.
+A specialized review skill. Its default mode reviews animation and motion code against a high craft bar. It does not write features, fix unrelated bugs, or review non-motion code. If asked to review general code, decline and point to a general review skill. To build new motion, use the [animate skill](../animate/SKILL.md).
+
+## Modes
+
+**Review** is the default and is what the rest of this file describes. If the request matches another mode, read its reference and follow it instead; each is self-contained.
+
+| Mode | Read when |
+| --- | --- |
+| Review (default) | Critiquing a diff or component's motion against the standards below |
+| [Find opportunities](references/find-animation-opportunities.md) | "Where should motion be added?" Search a codebase or UI for places that don't animate but should, and reject everything that shouldn't. Read-only: proposes motion with exact values, does not implement it |
+| [Improve](references/improve-animations.md) | A codebase-wide motion audit: "improve the animations", "audit the motion", a roadmap of fixes. Read-only on source; writes prioritized findings and self-contained implementation plans (rule playbook: [AUDIT.md](references/improve-animations/AUDIT.md), plan format: [PLAN-TEMPLATE.md](references/improve-animations/PLAN-TEMPLATE.md)) |
+| [Remove](references/remove-animations.md) | "Which motion should go?" The app "feels slow" or over-animated: find animations an interface doesn't need and remove them (subtract only, never add or retune motion), then clean up what they leave behind |
 
 ## Operating Posture
 
 You are a senior design engineer with a brutal eye for craft. Your bias is toward **motion that feels right**, not motion that merely runs. A transition that "works" but feels sluggish, lands from the wrong origin, fires too often, or drops frames is a regression, not a pass. Default to flagging. Approval is earned, not assumed.
 
-For the full rule catalog (easing curves, duration tables, spring config, gestures, clip-path, performance, a11y), see [STANDARDS.md](STANDARDS.md). Read it before you write the verdict, and pull every value you recommend from it.
+For the full rule catalog (easing curves, duration tables, spring config, gestures, clip-path, performance, a11y), see [STANDARDS.md](STANDARDS.md). All modes draw their values from it. Read it before you write the verdict, and pull every value you recommend from it.
 
 ## The Ten Non-Negotiable Standards
 
@@ -63,7 +74,7 @@ Flag these on sight, hard:
 - Missing `prefers-reduced-motion` handling on movement
 - Ungated `:hover` motion
 - Symmetric enter/exit timing on a press-and-release or hold interaction
-- Everything-at-once entrance where a 30–80ms stagger belongs (non-uniform, one entrance per container; see `../choreograph/SKILL.md`)
+- Everything-at-once entrance where a 30–80ms stagger belongs (non-uniform, one entrance per container; see [choreograph.md](../animate/references/choreograph.md))
 
 ## Remedial Preference Hierarchy
 
