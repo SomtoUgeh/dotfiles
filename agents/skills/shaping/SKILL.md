@@ -1,6 +1,6 @@
 ---
 name: shaping
-description: Collaboratively define a problem, compare materially different solution shapes, and select a solution before implementation planning. Use when requirements or approach are genuinely unsettled.
+description: Collaboratively define a problem, compare materially different solution shapes, and select a solution before implementation planning. Use when requirements or approach are genuinely unsettled. Also covers breadboarding (map a workflow, existing system, shaped feature, or whiteboard into UI/code affordance tables, stores, wiring, and vertical slices) and breadboard reflection (find and fix design smells in a breadboard).
 ---
 
 # Shaping
@@ -80,7 +80,7 @@ Use a macro fit check only when the user explicitly wants an early high-level co
 
 ## Breadboarding and slicing
 
-Once a shape is selected, use the available `breadboarding` skill when concrete UI and code affordances or wiring are needed. The affordance tables are the source of truth; diagrams render those tables.
+Once a shape is selected, read [references/breadboarding.md](references/breadboarding.md) when concrete UI and code affordances or wiring are needed (its [extended guide](references/breadboarding/extended-guide.md) covers whiteboard translation, subplaces, chunking, Mermaid, and worked examples). After a breadboard exists, or when asked to check one for design smells, read [references/breadboard-reflection.md](references/breadboard-reflection.md). The affordance tables are the source of truth; diagrams render those tables.
 
 Slice a breadboard into vertical increments only when implementation planning is requested. Each slice should demonstrate observable behavior. Pure data, backend, migration, or operational work can still be a valid slice when the requested outcome has no UI; state the observable verification instead of inventing a screen.
 

@@ -1,15 +1,10 @@
----
-name: breadboarding
-description: "Map a workflow, existing system, shaped feature, or whiteboard into canonical UI/code affordance tables, stores, control/data flow, and vertical implementation slices."
----
-
 # Breadboarding
 
 Breadboarding maps what a user can do and how the system produces the result.
 The canonical output is the four tables below. Mermaid is optional and must be
 derived from the tables; it never overrides them.
 
-Read [references/extended-guide.md](references/extended-guide.md) for whiteboard
+Read [extended-guide.md](breadboarding/extended-guide.md) for whiteboard
 translation, subplaces, chunking, Mermaid styling, slicing diagrams, and full
 worked examples. The schema and validation rules in this entrypoint are
 authoritative.

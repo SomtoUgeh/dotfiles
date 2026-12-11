@@ -1,6 +1,6 @@
 # Breadboarding examples and visual techniques
 
-The [entrypoint](../SKILL.md) owns the schema and validation rules. This guide
+The [entrypoint](../breadboarding.md) owns the schema and validation rules. This guide
 adds whiteboard translation, detailed examples, chunking, and slice presentation.
 All examples are illustrative designs, not claims about a repository.
 

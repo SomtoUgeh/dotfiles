@@ -1,12 +1,7 @@
----
-name: breadboard-reflection
-description: Find design smells in a breadboard and fix them. Use after breadboarding to validate affordance boundaries, naming, and wiring correctness.
----
-
 # Breadboard Analysis
 
 Find design smells in a breadboard and fix them. Use the canonical schema and
-validation rules in [../breadboarding/SKILL.md](../breadboarding/SKILL.md); the
+validation rules in [breadboarding.md](breadboarding.md); the
 extended guide is background material, not a competing format.
 
 Correct the requested breadboard within its existing scope. Reflection does not authorize refactoring the implementation: for an existing system, report a code/design mismatch and distinguish a faithful map correction from a proposed implementation change. For a proposed system, validate the intended wiring without claiming it already exists in code.
