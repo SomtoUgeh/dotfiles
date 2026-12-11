@@ -34,8 +34,7 @@ Match the goal to a category, then the skill, then load that leaf's `SKILL.md`.
 - `eas-app-stores` — build and submit iOS/Android apps (Expo and other React Native projects, plus existing native apps), TestFlight, versions, and store metadata
 - `eas-workflows` — EAS Workflow YAML and CI/CD pipelines
 - `expo-dev-client` — custom development builds
-- `eas-update` — configure, publish, test, and debug compatible over-the-air updates
-- `eas-update-insights` — OTA update health: crash rate, adoption, payload size
+- `eas-update` — configure, publish, test, and debug compatible over-the-air updates; its [update insights reference](../eas-update/references/update-insights.md) covers OTA update health: crash rate, adoption, payload size
 
 **Maintain**
 - `expo-upgrade` — upgrade the Expo SDK and fix dependency conflicts

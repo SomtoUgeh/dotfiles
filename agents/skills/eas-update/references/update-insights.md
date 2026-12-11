@@ -1,17 +1,10 @@
----
-name: eas-update-insights
-description: "Check the health of published EAS Update: crash rates, install/launch counts, unique users, payload size, and the split between embedded and OTA users per channel. Use when the user asks how an update is performing, whether a rollout is healthy, how many users are on the embedded build vs OTA, or wants to gate CI on update health."
-license: MIT
-allowed-tools: "Bash(npx --yes eas-cli@latest *), Bash(npx --yes @expo/agent-cli@latest *)"
----
-
 # EAS Update Insights
 
 > **EAS service - costs apply.** Insights cover updates published through EAS Update, a paid Expo Application Services product with free-tier limits. Update delivery and the data behind these commands count against your plan's EAS Update usage. Review https://expo.dev/pricing.
 
 Query the health of published EAS Update directly from the CLI: launches, failed launches, crash rates, unique users, payload size, the embedded-vs-OTA user split per channel, and the most popular updates per runtime version. The data is the same data that powers the update and channel detail pages on expo.dev; these commands expose it in the terminal in human and JSON form.
 
-## When to use this skill
+## When to use this reference
 
 Use this when the user wants to assess the health or adoption of a published EAS Update: crash rates, install counts, unique users, bundle size, or the split between embedded and OTA users on a channel.
 
@@ -26,7 +19,7 @@ Example prompts:
 
 Also fits: post-publish rollout monitoring and regression detection.
 
-Don't use when the user needs per-user crash detail or device-level reporting; this skill only exposes aggregate EAS metrics.
+Not for cases where the user needs per-user crash detail or device-level reporting; this reference only exposes aggregate EAS metrics.
 
 ## Prerequisites
 
@@ -102,7 +95,7 @@ npx --yes eas-cli@latest update:insights 03d5dfcf-736c-475a-8730-af039c3f4d06
 
 Top level: `groupId`, `timespan` (`start`, `end`, `daysBack`), and `platforms[]` with one entry per platform the group was published to. Each platform entry has `updateId`, `totals` (`uniqueUsers`, `installs`, `failedInstalls`, `crashRatePercent`), `payload` (`launchAssetCount`, `averageUpdatePayloadBytes`), and a `daily[]` time series of `{ date, installs, failedInstalls }`.
 
-For the complete schema and field reference, see [references/update-insights-schema.md](./references/update-insights-schema.md).
+For the complete schema and field reference, see [update-insights-schema.md](update-insights-schema.md).
 
 Fields that matter for health assessment:
 
@@ -155,7 +148,7 @@ npx --yes eas-cli@latest channel:insights --channel production --runtime-version
 
 Top level: `channel`, `runtimeVersion`, `timespan`, `embeddedUpdateTotalUniqueUsers`, `otaTotalUniqueUsers`, `mostPopularUpdates[]` (each with `rank`, `groupId`, `message`, `platform`, `totalUniqueUsers`), `cumulativeMetricsAtLastTimestamp[]`, plus chart-shaped `uniqueUsersOverTime` and `cumulativeMetricsOverTime` objects with `labels` and `datasets`.
 
-For the complete schema and field reference, see [references/channel-insights-schema.md](./references/channel-insights-schema.md).
+For the complete schema and field reference, see [channel-insights-schema.md](channel-insights-schema.md).
 
 Fields that matter:
 
@@ -228,6 +221,3 @@ Human-readable group details plus 30 days of launches/failures per platform — 
 - **Installs are downloads, not launches**: the `installs` / "Launches" field counts users who downloaded the manifest and launch asset. A confirmed run only registers on the user's *next* update check (typically up to 24h later, depending on the app's update policy). So metrics lag the real-world state slightly.
 - **Crashes are self-reported**: `failedInstalls` / "Crashes" counts updates that errored during install/launch and were reported on the next update check. Crashes that don't trigger an update request (e.g. process kill before recovery) won't appear.
 
-## Submitting Feedback
-If this skill has an error, or misleading or outdated information, tell the user and offer to report it to Expo. A report is optional, and the user decides. Do not send a report before the user agrees.
-The `feedback` command of the agent CLI sends a report. Its `--help` lists the categories (`skills` with the subject "eas-update-insights", `agent-cli` for a problem with the agent CLI, `evals` when an agent repeatedly fails at an Expo task) and the data that a report sends. Show the user the message, and tell the user that the report also carries project and environment details. If you cannot ask the user, put the command with your message in your final summary, so the user can send it. Do not include secrets or personal data.
