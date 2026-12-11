@@ -12,7 +12,7 @@ Before any grep, identify and record:
 
 - **Source directories** - every directory holding app code (`src`, or e.g. `app components constants hooks`).
 - **Theme location** - the token directory or file (`src/theme`, `theme`, `constants`, or a single `theme.ts`). If none exists yet, note that as the first finding.
-- **The existing system, if any** - a styling library in `package.json` (NativeWind, Tamagui, Restyle, Unistyles, styled-components) per `SKILL.md` "Adopt Before You Build". Record which one. The checks below assume this skill's defaults - plain `StyleSheet`, `boxShadow` strings, one `src/theme` entry point. An app on a styling library fails several of them while being perfectly consistent in its own idiom. Audit such an app against its own system: its token names, its scale, its config file as the single entry point. Adapt or skip a check rather than reporting a false violation.
+- **The existing system, if any** - a styling library in `package.json` (NativeWind, Tamagui, Restyle, Unistyles, styled-components) per [design-system.md](../design-system.md) "Adopt Before You Build". Record which one. The checks below assume this skill's defaults - plain `StyleSheet`, `boxShadow` strings, one `src/theme` entry point. An app on a styling library fails several of them while being perfectly consistent in its own idiom. Audit such an app against its own system: its token names, its scale, its config file as the single entry point. Adapt or skip a check rather than reporting a false violation.
 
 Substitute them into the shell variables below; every check uses them.
 
@@ -23,7 +23,7 @@ THEME="constants"                # this project's theme directory (excluded from
 
 ## 1. Token coverage checks
 
-Run from the repo root. Each hit outside the theme directory is a candidate for tokenization - not automatically a violation (check for the "one-off, with a comment" exemption in `SKILL.md`).
+Run from the repo root. Each hit outside the theme directory is a candidate for tokenization - not automatically a violation (check for the "one-off, with a comment" exemption in [design-system.md](../design-system.md)).
 
 ```bash
 # Hardcoded hex colors outside the theme
@@ -34,7 +34,7 @@ grep -rn 'fontSize:' $SRC --include='*.tsx' | grep -v "^$THEME/"
 
 # Spacing values outside the named steps of the scale.
 # The whitelist is the project's actual scale (here: the example scale from
-# SKILL.md) - substitute the project's steps before running. Multiples of 4
+# design-system.md) - substitute the project's steps before running. Multiples of 4
 # that are not named steps (12, 20, 40, ...) are flagged on purpose: the rule
 # is "use the nearest step". If one keeps recurring, the fix is to add it to
 # the scale and to this whitelist, not to ignore the hits.
@@ -83,7 +83,7 @@ Report the per-category scores in the summary. The overall priority order falls 
 
 ## 3. Component completeness
 
-For each component in the shared components directory (`src/components/`, or `components/` in a root-level layout), check it against the contract in `SKILL.md`:
+For each component in the shared components directory (`src/components/`, or `components/` in a root-level layout), check it against the contract in [design-system.md](../design-system.md):
 
 | Check | Pass condition |
 |---|---|

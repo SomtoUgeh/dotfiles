@@ -25,10 +25,9 @@ the filesystem but need different skills.
 Match the goal to a category, then the skill, then load that leaf's `SKILL.md`.
 
 **Build the app**
-- `expo-native-ui` — screens, styling, semantic colors, native controls, SF Symbols, media, layout
+- `expo-native-ui` — screens, styling, semantic colors, native controls, SF Symbols, media, layout; its [design system reference](../expo-native-ui/references/design-system.md) covers design tokens (color, spacing, typography, radius, shadow, motion), reusable component conventions, and audits for drift (hardcoded colors, spacing, fonts)
 - `expo-router` — navigation: file-based routes, tabs / stacks / modals / sheets, links, headers
 - `expo-animation` — motion and gestures: Reanimated worklets, Gesture Handler, screen transitions, sheet and press feedback, haptics, and fixing animation that stutters on device
-- `expo-design-system` — one visual source of truth: design tokens (color, spacing, typography, radius, shadow, motion), reusable component conventions, and audits for drift (hardcoded colors, spacing, fonts)
 - Data fetching, caching, offline → `tanstack-query-best-practices` (the apps use TanStack Query)
 
 **Ship & operate**
@@ -46,8 +45,8 @@ Match the goal to a category, then the skill, then load that leaf's `SKILL.md`.
 Some everyday phrasings don't obviously map to a skill name — translate before routing:
 
 - "Make it look native" → screens, styling, controls = `expo-native-ui`; motion = `expo-animation`; navigation = `expo-router`.
-- "Make the screens consistent" / "clean up the styling" / "set up a theme or design tokens" → `expo-design-system`.
-- "It looks AI-generated" / "too generic, not native" → `expo-design-system` (named native-slop tells + audit), with `expo-native-ui` for the platform idioms.
+- "Make the screens consistent" / "clean up the styling" / "set up a theme or design tokens" → `expo-native-ui` ([design system reference](../expo-native-ui/references/design-system.md)).
+- "It looks AI-generated" / "too generic, not native" → `expo-native-ui` ([native-slop tells](../expo-native-ui/references/design-system/native-slop.md) + [audit](../expo-native-ui/references/design-system/audit.md)), plus its platform idioms.
 - "Ship it" / "get an .ipa or .apk" / "release to the stores" / "put my Swift app on TestFlight" → `eas-app-stores` (build + submit, TestFlight, versions, store metadata).
 - "I'm new / where do I start" → scaffold first (see Shared setup rules), then route by goal.
 

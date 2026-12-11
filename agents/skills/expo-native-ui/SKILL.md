@@ -1,6 +1,6 @@
 ---
 name: expo-native-ui
-description: Build beautiful, native-feeling Expo screens. Covers Apple HIG styling, semantic colors, native controls, SF Symbols, media, visual effects, gradients, storage, and responsive layout. For routing and navigation, use the expo-router skill; for motion and animation, use the expo-animation skill.
+description: "Build beautiful, native-feeling Expo screens. Covers Apple HIG styling, semantic colors, native controls, SF Symbols, media, visual effects, gradients, storage, and responsive layout. Also covers the app design system: theme and design tokens, reusable component conventions, fixing inconsistent styling, audits of hardcoded colors/spacing/fonts, and reviewing generic or AI-generated looking screens (NativeWind, Tamagui, Restyle, Unistyles). For routing and navigation, use the expo-router skill; for motion and animation, use the expo-animation skill."
 license: MIT
 ---
 
@@ -22,6 +22,12 @@ references/
   visual-effects.md      Blur (expo-blur) and liquid glass (expo-glass-effect)
   webgpu-three.md        3D graphics, games, GPU visualizations with WebGPU and Three.js
 ```
+
+### Design system and audits
+
+- Read [references/design-system.md](references/design-system.md) when creating or extending an app's theme, design tokens, or reusable component conventions, or when styling is inconsistent across screens. It works with existing NativeWind, Tamagui, Restyle, and Unistyles systems. This file owns what values look native; that reference owns where values live and how they're reused.
+- Read [references/design-system/audit.md](references/design-system/audit.md) to measure drift in an existing app (hardcoded colors, spacing, fonts, inconsistent component APIs).
+- Read [references/design-system/native-slop.md](references/design-system/native-slop.md) when a screen looks generic or AI-generated, or when reviewing a screen for those tells.
 
 ## Running the App
 

@@ -1,16 +1,8 @@
----
-name: expo-design-system
-description: Create or extend an Expo app's theme, design tokens, and reusable component conventions. Use for inconsistent styling, generic or AI-generated screens, component libraries, or audits of hardcoded colors, spacing, and fonts. Works with existing NativeWind, Tamagui, Restyle, and Unistyles systems. For platform styling and native controls, use expo-native-ui.
-license: MIT
----
-
 # Expo Design Systems
 
 Make every screen in an app draw from one visual source of truth: a token theme and a small set of reusable components. This skill defines where tokens live, what they cover, how reusable components are shaped, and when a repeated view earns promotion into the system.
 
-Sibling skills own the layers around this one:
-
-- `expo-native-ui` - platform styling rules (HIG, semantic colors, controls, shadows syntax). Follow it for **what values look native**; follow this skill for **where values live and how they're reused**.
+Platform styling rules (HIG, semantic colors, controls, shadows syntax) live in [expo-native-ui](../SKILL.md). Follow that for **what values look native**; follow this reference for **where values live and how they're reused**.
 
 For Tailwind projects, keep tokens in `global.css` as CSS variables and follow the styling library's own setup guidance. The scales and naming in this skill still apply; only the storage format changes.
 
@@ -18,14 +10,8 @@ For Tailwind projects, keep tokens in `global.css` as CSS variables and follow t
 
 Consult these resources as needed:
 
-```
-references/
-  audit.md        Audit an existing app for design-system drift: grep checks,
-                  scoring rubric, incremental adoption plan, and templates for
-                  documenting or extending components
-  native-slop.md  The 20 named anti-pattern tells of AI-generated apps (The Web
-                  Modal, Everything's a Card, ...) with grep checks for the greppable ones
-```
+- [audit.md](design-system/audit.md): audit an existing app for design-system drift: grep checks, scoring rubric, incremental adoption plan, and templates for documenting or extending components
+- [native-slop.md](design-system/native-slop.md): the 20 named anti-pattern tells of AI-generated apps (The Web Modal, Everything's a Card, ...) with grep checks for the greppable ones
 
 ## Adopt Before You Build
 
@@ -33,7 +19,7 @@ In an app that already has screens, the first move is detection, not constructio
 
 1. **Look for a declared system.** Check `package.json` for a styling library - NativeWind/Tailwind, Tamagui, Restyle, Unistyles, styled-components. Then look for a token file: `theme.ts`, `src/theme/`, `constants/theme.ts`, or `constants/Colors.ts` (the create-expo-app default).
 2. **If one exists, it is the source of truth.** Extend it in its own idiom - its names, its scale, its storage format. Audit drift against that system, not against the examples below.
-3. **If only de facto values exist** - the same greys and paddings repeated across screens, no theme file - there is no system yet. Those values are the input to the scales, not the authority: derive tokens from the most frequent ones, snapped to the 4-point grid (`references/audit.md` §5).
+3. **If only de facto values exist** - the same greys and paddings repeated across screens, no theme file - there is no system yet. Those values are the input to the scales, not the authority: derive tokens from the most frequent ones, snapped to the 4-point grid ([audit.md](design-system/audit.md) §5).
 4. **Never introduce a second system beside an existing one.** A fresh `src/theme/` next to a Tamagui config is design-system drift, not adoption.
 
 Only when nothing exists do the defaults below apply as written.
@@ -63,7 +49,7 @@ Rules that make a theme worth having:
 
 ### Colors
 
-Build the palette from platform semantic colors: `Color` from `expo-router` wrapped in `Platform.select`, centralized in `theme/colors.ts`. Semantic colors resolve on-device and adapt to light/dark automatically - prefer them for backgrounds, labels, and separators. (`expo-native-ui` "Colors" covers the full palette and rationale; the minimal version is:)
+Build the palette from platform semantic colors: `Color` from `expo-router` wrapped in `Platform.select`, centralized in `theme/colors.ts`. Semantic colors resolve on-device and adapt to light/dark automatically - prefer them for backgrounds, labels, and separators. ([expo-native-ui "Colors"](../SKILL.md#colors) covers the full palette and rationale; the minimal version is:)
 
 ```tsx
 // theme/colors.ts
@@ -142,7 +128,7 @@ export const spacing = {
 } as const;
 ```
 
-- Use `gap` with spacing tokens for layout rhythm (`expo-native-ui` prefers gap over margin).
+- Use `gap` with spacing tokens for layout rhythm (expo-native-ui prefers gap over margin, see [General Styling Rules](../SKILL.md#general-styling-rules)).
 - Screen edge padding is `spacing.md` unless the design says otherwise - pick one and keep it.
 - If a layout needs a value between steps, use the nearest step. The grid is the point.
 - If the same in-between multiple of 4 keeps recurring (12 and 20 are common), add it to the scale as a named step instead of scattering literals. The audit whitelist must then include it too.
@@ -188,7 +174,7 @@ export function ThemedText({
 }
 ```
 
-Screen titles still come from the navigation stack header (`expo-native-ui` rule), so `largeTitle` is mostly for non-stack contexts.
+Screen titles still come from the navigation stack header ([expo-native-ui](../SKILL.md#general-styling-rules) rule), so `largeTitle` is mostly for non-stack contexts.
 
 **Dynamic Type.** Text scales with the user's system text-size setting (`allowFontScaling` is on by default). Use padding or `minHeight` around text so rows can grow, and check large accessibility text sizes. Let labels wrap or reflow before considering a per-element `maxFontSizeMultiplier` for constrained chrome; dense rows alone are not a reason to cap readable text. Never disable scaling app-wide with `allowFontScaling={false}`.
 
@@ -204,11 +190,11 @@ export const radius = {
 } as const;
 ```
 
-Pair every non-capsule radius with `borderCurve: "continuous"` (per `expo-native-ui`).
+Pair every non-capsule radius with `borderCurve: "continuous"` (per [expo-native-ui](../SKILL.md#general-styling-rules)).
 
 ### Shadows
 
-Shadows are `boxShadow` strings (never legacy shadow/elevation props - see `expo-native-ui`). Two or three elevation levels are enough:
+Shadows are `boxShadow` strings (never legacy shadow/elevation props - see [expo-native-ui](../SKILL.md#shadows)). Two or three elevation levels are enough:
 
 ```tsx
 // theme/shadows.ts
@@ -232,7 +218,7 @@ export const motion = {
 } as const;
 ```
 
-Reanimated caveat: don't pass `Color`/`PlatformColor` token values into Reanimated styles - use static colors there (see `expo-native-ui`).
+Reanimated caveat: don't pass `Color`/`PlatformColor` token values into Reanimated styles - use static colors there (see [expo-native-ui](../SKILL.md#colors)).
 
 ## Reusable Components
 
@@ -347,7 +333,7 @@ After building or changing a screen, screenshot it and check it against these pr
 - **Repetition / unity** - do all corners, shadows, and accents match? If not, a value escaped the theme - move it in.
 - **Alignment** - do edges share axes? Fix with consistent screen edge padding.
 
-Recheck the rendered result after fixing a value; moving it into the theme does not itself fix the layout. If the same defect recurs across screens, fix the shared token or component. Also run the primary-task and content checks in `expo-native-ui`'s Behavior section; screenshots alone cannot verify interaction.
+Recheck the rendered result after fixing a value; moving it into the theme does not itself fix the layout. If the same defect recurs across screens, fix the shared token or component. Also run the primary-task and content checks in [expo-native-ui's Behavior section](../SKILL.md#behavior); screenshots alone cannot verify interaction.
 
 ## Named Failures: Native Slop
 
@@ -359,12 +345,8 @@ Use these names to recognize common mistakes when building and reviewing:
 - **The Purple-Gradient Hero** - a decorative gradient intro pushing the task below the fold. Lead task screens with useful content; retain a hero when it serves the requested experience.
 - **The Spinner Blink** - a full-screen spinner between every state, or "No items yet" flashing during the first load. Every screen has four states: loading, error, empty, content.
 
-Treat visual tells as review prompts, not blanket bans on cards, fonts, or branding. Fix the observable problem and respect the user's brief and existing design system. The full list of 20 and candidate grep checks are in `./references/native-slop.md`; use them to explain the problem and replacement when reviewing a screen.
+Treat visual tells as review prompts, not blanket bans on cards, fonts, or branding. Fix the observable problem and respect the user's brief and existing design system. The full list of 20 and candidate grep checks are in [native-slop.md](design-system/native-slop.md); use them to explain the problem and replacement when reviewing a screen.
 
 ## Auditing an Existing App
 
-To measure drift in an app that already has screens - hardcoded hex values, arbitrary spacing, inconsistent component APIs - follow `./references/audit.md`. It contains grep-based checks, a scoring rubric, an incremental adoption order for fixing a drifted app, and templates for documenting existing components and proposing new ones.
-
-## Submitting Feedback
-If this skill has an error, or misleading or outdated information, tell the user and offer to report it to Expo. A report is optional, and the user decides. Do not send a report before the user agrees.
-The `feedback` command of the agent CLI sends a report. Its `--help` lists the categories (`skills` with the subject "expo-design-system", `agent-cli` for a problem with the agent CLI, `evals` when an agent repeatedly fails at an Expo task) and the data that a report sends. Show the user the message, and tell the user that the report also carries project and environment details. If you cannot ask the user, put the command with your message in your final summary, so the user can send it. Do not include secrets or personal data.
+To measure drift in an app that already has screens - hardcoded hex values, arbitrary spacing, inconsistent component APIs - follow [audit.md](design-system/audit.md). It contains grep-based checks, a scoring rubric, an incremental adoption order for fixing a drifted app, and templates for documenting existing components and proposing new ones.
