@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: "Define a project's domain terminology and ubiquitous language, maintain CONTEXT.md, and record architectural decisions in ADRs."
+description: "Define a project's domain terminology and ubiquitous language, maintain CONTEXT.md, and record architectural decisions in ADRs. Also runs a documentation-backed grilling interview that stress-tests a plan against domain terminology and documented decisions, updating CONTEXT.md and ADRs as decisions settle."
 ---
 
 # Domain Modeling
@@ -40,6 +40,12 @@ If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The ma
 Create or update these files only when the user asks to record the model or ADR
 in the repository. Otherwise, sharpen the terminology in the conversation and
 show the proposed entry without writing it.
+
+## Grilling interview
+
+When the user explicitly asks to be grilled or to stress-test a plan against the documented domain, interview relentlessly about every aspect of the plan until you reach shared understanding. Walk down each branch of the design tree, resolving dependencies between decisions one by one. For each question, give your recommended answer. Ask one question at a time and wait for feedback before continuing. If a question can be answered by exploring the codebase, explore the codebase instead. Use the practices in "During the session" while interviewing.
+
+An explicit grilling request authorizes recording resolved terms in `CONTEXT.md` as they settle (create it lazily at the first resolved term, and preserve an existing documentation layout). A conversation-only request creates no files: show proposed entries instead.
 
 ## During the session
 
