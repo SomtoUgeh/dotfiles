@@ -104,22 +104,7 @@ Invalid approvals:
 - “Apply recommendations.”
 - “Go ahead” without named change IDs.
 
-## Autonomous execution exception
-
-There is exactly one alternative to per-change approval: the risk-acknowledged
-autonomous mode defined in `../planetscale-autonomous-execution-mode/SKILL.md`. When the
-operator explicitly acknowledges the risk, names a scope, and states whether
-production is included, that acknowledgment substitutes for per-change approval
-of Class B/C (and Class D when production is included) actions **within the
-named scope only**.
-
-Everything else in this skill still applies in autonomous mode:
-
-- Class E is never unlocked by any phrasing.
-- The pre-execution checklist must still be produced for every Class C/D step
-  (shown as the execution plan, not as a stop-and-wait).
-- The post-execution report is still required.
-- Out-of-scope work still requires new approval or new acknowledgment.
+No phrasing substitutes for per-change approval, and Class E is never unlocked.
 
 ## Required pre-execution checklist
 

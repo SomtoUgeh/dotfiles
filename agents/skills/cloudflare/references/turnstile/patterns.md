@@ -1,15 +1,6 @@
 # Turnstile integration patterns
 
-Use the canonical framework examples:
-
-| Application | Reference |
-|---|---|
-| Next.js App Router | [nextjs-app.md](../../../turnstile-spin/references/nextjs-app.md) |
-| Next.js Pages Router | [nextjs-pages.md](../../../turnstile-spin/references/nextjs-pages.md) |
-| SvelteKit | [sveltekit.md](../../../turnstile-spin/references/sveltekit.md) |
-| Astro | [astro.md](../../../turnstile-spin/references/astro.md) |
-| HTML and server endpoints | [vanilla-html.md](../../../turnstile-spin/references/vanilla-html.md) |
-| Hugo | [hugo.md](../../../turnstile-spin/references/hugo.md) |
+Follow the official [client-side rendering guide](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/) for the project's framework and the [server-side validation guide](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for the endpoint.
 
 Use the form's existing submission model. Preserve all business fields and CSRF protection when adding the token. JSON requests need the matching content type and server parser; form submissions should retain FormData semantics. Prevent duplicate in-flight submissions, show errors, and enable retry with a fresh token.
 

@@ -1,6 +1,6 @@
 ---
 name: expo-design-system
-description: Create or extend an Expo app's theme, design tokens, and reusable component conventions. Use for inconsistent styling, generic or AI-generated screens, component libraries, or audits of hardcoded colors, spacing, and fonts. Works with existing NativeWind, Tamagui, Restyle, and Unistyles systems. For platform styling and native controls, use expo-native-ui; for new app folder layouts, use expo-project-structure.
+description: Create or extend an Expo app's theme, design tokens, and reusable component conventions. Use for inconsistent styling, generic or AI-generated screens, component libraries, or audits of hardcoded colors, spacing, and fonts. Works with existing NativeWind, Tamagui, Restyle, and Unistyles systems. For platform styling and native controls, use expo-native-ui.
 license: MIT
 ---
 
@@ -11,7 +11,6 @@ Make every screen in an app draw from one visual source of truth: a token theme 
 Sibling skills own the layers around this one:
 
 - `expo-native-ui` - platform styling rules (HIG, semantic colors, controls, shadows syntax). Follow it for **what values look native**; follow this skill for **where values live and how they're reused**.
-- `expo-project-structure` - folder skeleton for new apps.
 
 For Tailwind projects, keep tokens in `global.css` as CSS variables and follow the styling library's own setup guidance. The scales and naming in this skill still apply; only the storage format changes.
 
@@ -237,7 +236,7 @@ Reanimated caveat: don't pass `Color`/`PlatformColor` token values into Reanimat
 
 ## Reusable Components
 
-The theme controls values; components control structure. Shared primitives live in `src/components/` (see `expo-project-structure`).
+The theme controls values; components control structure. Shared primitives live in `src/components/`.
 
 ### The component contract
 
@@ -321,7 +320,7 @@ When a component's props start describing *content* (`leftIcon`, `subtitle`, `fo
 
 Promote a view into `src/components/` when **all** of these hold:
 
-1. It appears (or is about to appear) in **two or more screens**. Until then it stays colocated in `screens/<name>/` (see `expo-project-structure`).
+1. It appears (or is about to appear) in **two or more screens**. Until then it stays colocated in `screens/<name>/`.
 2. It has a **nameable role** ("Card", "EmptyState", "Badge") - not "the thing on the profile screen".
 3. Its API is **smaller than its implementation**. If the props would just re-expose every internal style, it isn't a reusable component yet - it's a screen fragment.
 
@@ -358,7 +357,7 @@ Use these names to recognize common mistakes when building and reviewing:
 - **Everything's a Card** - every row and section in its own white rounded shadowed box. Use grouped lists; group with background and hairlines, not borders.
 - **Emoji Iconography** - 🔥 ⚙️ ✨ as tab or button icons. SF Symbols on iOS, Material icons on Android.
 - **The Purple-Gradient Hero** - a decorative gradient intro pushing the task below the fold. Lead task screens with useful content; retain a hero when it serves the requested experience.
-- **The Spinner Blink** - a full-screen spinner between every state, or "No items yet" flashing during the first load. Every screen has four states (see `expo-data-fetching`).
+- **The Spinner Blink** - a full-screen spinner between every state, or "No items yet" flashing during the first load. Every screen has four states: loading, error, empty, content.
 
 Treat visual tells as review prompts, not blanket bans on cards, fonts, or branding. Fix the observable problem and respect the user's brief and existing design system. The full list of 20 and candidate grep checks are in `./references/native-slop.md`; use them to explain the problem and replacement when reviewing a screen.
 

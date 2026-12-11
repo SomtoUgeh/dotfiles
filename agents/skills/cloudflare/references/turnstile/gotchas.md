@@ -9,4 +9,4 @@
 - **CSP failure:** check both script and frame directives and merge requirements into existing policy. Do not add broad `unsafe-inline` simply to silence an error.
 - **Leaked context:** redact tokens and secrets; do not treat `cdata` as trusted metadata or take an arbitrary forwarded IP as the visitor address.
 
-Use the shared [verification tests](../../../turnstile-spin/tests/siteverify.test.ts) and [framework references](patterns.md) to check success, malformed/upstream failure, wrong hostname/action, expired token, and retry behavior.
+Test the server endpoint for success, malformed/upstream failure, wrong hostname/action, expired token, and retry behavior.

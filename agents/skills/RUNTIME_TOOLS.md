@@ -53,8 +53,8 @@ The user's named browser tool wins. Otherwise pick by environment:
   or trace capture. Aside has none of those; its screenshots are
   viewport-only. Record which check fell back and why.
 
-Project QA skills (for example `altschool-portal-qa`) give the origins,
-accounts, and evidence rules.
+Project QA skills (for example a repository's `verify-*` skills) give the
+origins, accounts, and evidence rules.
 
 ## Executor routing
 
@@ -116,17 +116,14 @@ record setup evidence, not continuous health guarantees.
 
 | Job | Default owner | Overlapping copy |
 | --- | --- | --- |
-| React / Next.js performance | Shared `vercel-react-best-practices` | Build Web Apps `react-best-practices` |
-| General frontend design | Shared `frontend-design` | Claude frontend-design plugin |
 | shadcn/ui components, registries, presets, and DESIGN.md systems | Shared `shadcn` | Vercel plugin `shadcn` |
-| Screenshot / image implementation | Shared `image-to-code` | Product Design `image-to-code` |
+| Screenshot / image implementation | Shared `build-design` | Product Design `image-to-code` |
 | Figma implementation | Native Figma `figma-design-to-code` when available; shared `implement-design` otherwise | Shared skill is only a fallback |
 | Stripe integration | Dedicated Stripe `stripe-best-practices` when available; current official Stripe docs otherwise | Build Web Apps `stripe-best-practices` |
-| Delegation and integration | Shared `efficient-frontier` | Provider-specific delegation workflows |
-| Problem shaping | Shared `shaping`; `workflows-brainstorm` only saves and hands off the result | Duplicate brainstorming methods |
+| Delegation and integration | p3-stack `p3-mode` delegation rules; `swarm` for parallel workers | Provider-specific delegation workflows |
+| Problem shaping | Shared `shaping` | Duplicate brainstorming methods |
 | General motion decisions | Shared `animate` | Duplicate general animation guidance |
 | UI polish | Shared `emil-design-engineering`, including focused polish | Duplicate UI-polish checklists |
-| File todo schema, lifecycle, and triage | Shared `file-todos`, including triage mode | Separate triage schema/workflow |
 | Source-backed research and implementation documentation | Shared `research`; implementation checks are a reference | Separate docs-first research workflow |
 | Codebase security audits, pen tests, and vulnerability research | Shared `security-audit`; diff review stays with `code-review` and its `security-sentinel` lane | Built-in Claude `security-review` |
 

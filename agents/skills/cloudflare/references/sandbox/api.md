@@ -2,12 +2,6 @@
 
 Read the selected track for execution, file, process, preview, and terminal APIs. Verify optional code-interpreter and bucket-mount APIs against the installed package types; do not assume every session exposes the whole Sandbox API.
 
-Use the maintained track-specific instructions rather than stale duplicated API examples:
-
-- [Stable Sandbox SDK](../../../sandbox-stable/SKILL.md) — current stable package, matching image, string command execution and lifecycle.
-- [Next Sandbox SDK](../../../sandbox-next/SKILL.md) — explicitly selected preview package and its argv, execution, output, port, and terminal APIs.
-- [Migration](../../../sandbox-migrate-to-next/SKILL.md) — only when the task calls for moving between tracks.
-
-The track-specific examples were checked against their installed package types; container execution requires an actual container runtime and is a separate verification step. Do not claim runtime success from a type check alone.
+Check the [official Sandbox documentation](https://developers.cloudflare.com/sandbox/) and the installed `@cloudflare/sandbox` declarations for the selected track (stable or the `@next` preview) before producing a runnable example. Container execution requires an actual container runtime and is a separate verification step. Do not claim runtime success from a type check alone.
 
 For APIs outside those guides, check the [official Sandbox documentation](https://developers.cloudflare.com/sandbox/) and the installed SDK declarations before producing a runnable example.

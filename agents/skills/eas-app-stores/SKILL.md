@@ -1,6 +1,6 @@
 ---
 name: eas-app-stores
-description: Build and submit iOS and Android apps with EAS to TestFlight, the App Store, or Google Play. Supports Expo and other React Native projects, plus existing native apps. Use for eas.json setup, release pipelines, signing, app versions and build numbers, store submissions, and listing metadata. For Expo websites and API routes, use eas-hosting; for adding React Native screens to a native app, use expo-brownfield.
+description: Build and submit iOS and Android apps with EAS to TestFlight, the App Store, or Google Play. Supports Expo and other React Native projects, plus existing native apps. Use for eas.json setup, release pipelines, signing, app versions and build numbers, store submissions, and listing metadata.
 license: MIT
 ---
 
@@ -23,7 +23,6 @@ Preserve valid signing credentials and account roles. A build or submission fail
 - **SwiftUI/UIKit app with no React Native runtime:** read [references/native-ios.md](references/native-ios.md) before changing its build configuration. Keep the Xcode project and Swift code as the app's source of truth. The Expo/React Native quick-start and development-client examples below do not apply to this path.
 - **Native Android app with no React Native runtime:** preserve its existing native build setup. See [references/play-store.md](references/play-store.md) for submission; the Swift/iOS setup instructions do not apply. A dedicated native Android setup walkthrough is not yet included.
 - **Expo/React Native app:** use the quick-start below, then the relevant store reference.
-- **Adding React Native screens to an existing native app:** use `expo-brownfield` for that integration; return here for distribution.
 
 Use the archive and icon checks in [references/native-ios.md](references/native-ios.md) during initial native iOS setup, after changing versioning, bundle IDs, or icons, or when diagnosing a rejected upload. Routine releases follow the EAS build/submit flow and the processing and availability checks in [references/testflight.md](references/testflight.md). A successful EAS build or a queued submission does not establish Apple acceptance, tester access, or an App Store release.
 
@@ -93,10 +92,6 @@ npx --yes eas-cli@latest submit -p android --profile SUBMIT_PROFILE --id BUILD_I
 Use `build --auto-submit` only for a requested combined build-and-submit workflow after verifying the matching submit profile's account, app, and destination. An Android production build can be sent to an internal testing track; the submit profile controls that choice.
 
 The optional `testflight` shortcut combines setup, build, and submission. Use it only when that combined workflow is requested and the package's exact version and origin have been verified; otherwise use the explicit EAS commands above.
-
-## Web & API Route Hosting
-
-Deploying an Expo website or Expo Router API routes to EAS Hosting is covered by the `eas-hosting` skill. This skill focuses on native app store releases.
 
 ## EAS Configuration
 

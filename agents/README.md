@@ -44,20 +44,22 @@ every Executor client. A push to `main` that changes a skill deploys it.
 
 Cloudflare guidance comes only from this shared library. Do not also install
 the Cloudflare skill plugin in individual tools. `agents-sdk` covers agent
-building and MCP servers; `sandbox-stable`, `sandbox-next`, and the migration
-skill cover the Sandbox SDK. The Cloudflare MCP connection is configured through Executor on migrated
+building and MCP servers; the `cloudflare` skill's sandbox reference covers
+the Sandbox SDK. The Cloudflare MCP connection is configured through Executor on migrated
 local setups and directly elsewhere; neither requires the skill plugin.
 
 Keep one default owner for overlapping skills:
 
-- Shared React guidance contains the full 64-rule set; the Build Web Apps copy
-  is disabled. Update the shared index, rule files, and compiled guide together.
-- Shared `frontend-design` replaces the standalone Claude frontend-design
-  plugin, which is disabled in the tracked Claude and Codex settings.
+- The Build Web Apps `react-best-practices` copy stays disabled. The shared
+  library has no React performance skill.
+- The standalone Claude frontend-design plugin stays disabled in the tracked
+  Claude and Codex settings. The shared library has no general
+  frontend-design skill.
 - Shared `shadcn` is the shadcn/ui skill, including the DESIGN.md workflow.
   It owns component, registry, preset, and design-system work.
-- Shared `image-to-code` owns screenshot implementation; Product Design's
-  other workflows and tools remain available.
+- Shared `build-design` owns screenshot and design-image implementation.
+  Product Design's `image-to-code` copy stays disabled; its other workflows
+  and tools remain available.
 - Figma's native design-to-code skill owns its integration. Shared
   `implement-design` is a short fallback for tools without that skill.
 - The dedicated Stripe plugin owns Stripe guidance; the older Build Web Apps
@@ -70,13 +72,10 @@ See [skill ownership](skills/RUNTIME_TOOLS.md#skill-ownership) for routing and
 explicit user-choice overrides. Keep installed plugin files unmodified so
 upgrades retain their tools, templates, and other skills.
 
-The shared library also keeps one entry point for delegation
-(`efficient-frontier`), research (`research`), general motion (`animate`), UI
-polish (`emil-design-engineering`), and file todos (`file-todos`, including
-triage). `shaping` owns problem definition; `workflows-brainstorm` is a short
-save-and-handoff wrapper. Specialized motion skills and planning stages keep
-their separate jobs. The Claude and OpenCode `/triage` commands invoke file-todos triage
-mode; it does not define another lifecycle.
+The shared library also keeps one entry point for research (`research`),
+general motion (`animate`), and UI polish (`emil-design-engineering`).
+`shaping` owns problem definition. Specialized motion skills keep their
+separate jobs.
 
 The installer (`scripts/link_skills.sh`) puts only the skills that stay on
 disk, the p3-stack skills and the slash-only skills
