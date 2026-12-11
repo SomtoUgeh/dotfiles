@@ -25,42 +25,27 @@ the filesystem but need different skills.
 Match the goal to a category, then the skill, then load that leaf's `SKILL.md`.
 
 **Build the app**
-- `expo-project-structure` — folder layout for a **new** Expo Router project: where screens, components, and config live (never restructure an existing app to match)
 - `expo-native-ui` — screens, styling, semantic colors, native controls, SF Symbols, media, layout
 - `expo-router` — navigation: file-based routes, tabs / stacks / modals / sheets, links, headers
 - `expo-animation` — motion and gestures: Reanimated worklets, Gesture Handler, screen transitions, sheet and press feedback, haptics, and fixing animation that stutters on device
-- `expo-ui` — native UI components via `@expo/ui`: BottomSheet, Picker, Slider, Switch, Menu, Button, FieldGroup (grouped form sections), List / ListItem, and more — real SwiftUI on iOS, Jetpack Compose on Android. The universal layer needs SDK 56+ and runs in Expo Go; the drop-in replacements (`@gorhom/bottom-sheet`, `datetimepicker`, …) and platform-specific layers also exist on SDK 55.
 - `expo-design-system` — one visual source of truth: design tokens (color, spacing, typography, radius, shadow, motion), reusable component conventions, and audits for drift (hardcoded colors, spacing, fonts)
-- `expo-data-fetching` — network requests, React Query / SWR, caching, offline, route loaders
-- `expo-dom` — run web code or reuse a web library inside native
-- `expo-web-to-native` — migrate an existing web / React app to a native iOS / Android app
-
-> **Component selection rule:** whenever you need a UI component (list rows, bottom sheets, pickers, sliders, menus, buttons, segmented controls, toggles), **consult `expo-ui` first** to check whether `@expo/ui` has a native equivalent before reaching for a React Native built-in or a community library. Native `@expo/ui` components give the best platform fit, and on SDK 56+ the universal ones run in Expo Go with no custom build. Load `expo-ui` alongside `expo-native-ui` for any app that renders lists, detail sheets, or form controls. One exception: `@expo/ui` `List` renders native grouped rows (an iOS Settings screen), **not** a virtualized list — use `FlatList` / `FlashList` for large datasets.
+- Data fetching, caching, offline → `tanstack-query-best-practices` (the apps use TanStack Query)
 
 **Ship & operate**
 - `eas-app-stores` — build and submit iOS/Android apps (Expo and other React Native projects, plus existing native apps), TestFlight, versions, and store metadata
-- `eas-hosting` — deploy the web bundle to EAS Hosting; also author Expo Router API routes (`+api.ts` handlers) and their environments / domains
 - `eas-workflows` — EAS Workflow YAML and CI/CD pipelines
-- `eas-simulator` — run and drive the app on a remote iOS / Android simulator with Expo Simulators (also called EAS Simulator)
 - `expo-dev-client` — custom development builds
 - `eas-update` — configure, publish, test, and debug compatible over-the-air updates
 - `eas-update-insights` — OTA update health: crash rate, adoption, payload size
-- `eas-observe` — startup / launch / TTI performance with EAS Observe
 
-**Extend natively**
-- `expo-module` — native modules and views (Swift / Kotlin) with the Expo Modules API
-- `expo-brownfield` — embed Expo / React Native screens in native SwiftUI/UIKit or Android apps; isolated artifacts and integrated builds
-- `expo-app-clip` — iOS App Clip target (AASA, smart app banner)
-
-**Maintain & learn**
+**Maintain**
 - `expo-upgrade` — upgrade the Expo SDK and fix dependency conflicts
-- `expo-examples` — canonical, version-matched integration examples (Stripe, Clerk, Supabase, …)
 
 ### Translating vague asks
 
 Some everyday phrasings don't obviously map to a skill name — translate before routing:
 
-- "Make it look native" → grouped controls / settings forms = `expo-ui`; screens, styling = `expo-native-ui`; motion = `expo-animation`; navigation = `expo-router`.
+- "Make it look native" → screens, styling, controls = `expo-native-ui`; motion = `expo-animation`; navigation = `expo-router`.
 - "Make the screens consistent" / "clean up the styling" / "set up a theme or design tokens" → `expo-design-system`.
 - "It looks AI-generated" / "too generic, not native" → `expo-design-system` (named native-slop tells + audit), with `expo-native-ui` for the platform idioms.
 - "Ship it" / "get an .ipa or .apk" / "release to the stores" / "put my Swift app on TestFlight" → `eas-app-stores` (build + submit, TestFlight, versions, store metadata).
@@ -89,8 +74,8 @@ Apply the rules that match the project and the requested task.
   project. Apply EAS auth/linking below; Expo scaffolding, SDK, and package-install
   rules do not apply to this path.
 - **Starting a new Expo app?** Start one the standard way before routing to a feature skill:
-  `npx --yes @expo/agent-cli@latest new <directory>` (it accepts `--template` and `--example`),
-  laying out folders per `expo-project-structure`. Then classify the user's goal and route.
+  `npx --yes @expo/agent-cli@latest new <directory>` (it accepts `--template` and `--example`).
+  Then classify the user's goal and route.
 - **Detect the SDK version** before giving version-specific advice: run
   `npx --yes @expo/agent-cli@latest status`, or read the `expo` version in `package.json` (and
   `app.json` / `app.config.{js,ts}`). Many APIs and defaults differ by SDK.
@@ -119,7 +104,7 @@ Apply the rules that match the project and the requested task.
   `npx --yes @expo/agent-cli@latest navigate /<route>`: for a development build it adds
   these flags to the URL. On SDK 57 and earlier, and for any URL you open yourself
   (`simctl openurl`, `adb`, a controller), follow `./references/launch-without-dev-menu.md`.
-- **EAS auth & linking** (only needed for build/submit/update/observe/workflows): check
+- **EAS auth & linking** (only needed for build/submit/update/workflows): check
   login with `npx --yes eas-cli@latest whoami`, log in with `npx --yes eas-cli@latest login`. A project is linked when
   `extra.eas.projectId` exists in the app config; create it with `npx --yes eas-cli@latest init` if missing.
 
