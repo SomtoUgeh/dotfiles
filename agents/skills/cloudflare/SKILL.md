@@ -1,6 +1,6 @@
 ---
 name: cloudflare
-description: "Route Cloudflare platform questions and cross-product architecture across compute, storage, AI, networking, security, and IaC. Load focused skills for product-specific implementation."
+description: "Route Cloudflare platform questions and cross-product architecture across compute, storage, AI, networking, security, and IaC. Also covers Wrangler CLI commands and config, and Cloudflare One Zero Trust/SASE (Access, Gateway, WARP, Tunnel, WAN, DLP, CASB, device posture, identity). Load focused skills for product-specific implementation."
 references:
   - workers
   - pages
@@ -220,7 +220,7 @@ Need IaC? → pulumi/ (Pulumi), terraform/ (Terraform), or api/ (REST API)
 ### Developer Tools
 | Product | Reference |
 |---------|-----------|
-| Wrangler | `references/wrangler/` |
+| Wrangler (CLI rules and commands: [commands.md](references/wrangler/commands.md)) | `references/wrangler/` |
 | Miniflare | `references/miniflare/` |
 | C3 | `references/c3/` |
 | Observability | `references/observability/` |
@@ -237,6 +237,11 @@ Need IaC? → pulumi/ (Pulumi), terraform/ (Terraform), or api/ (REST API)
 | Pulumi | `references/pulumi/` |
 | Terraform | `references/terraform/` |
 | API | `references/api/` |
+
+### Zero Trust / SASE
+| Product | Reference |
+|---------|-----------|
+| Cloudflare One (Access, Gateway, WARP, Tunnel, WAN, DLP, CASB, device posture, identity): design, configure, troubleshoot, review | [references/cloudflare-one/README.md](references/cloudflare-one/README.md) |
 
 ### Other Services
 | Product | Reference |

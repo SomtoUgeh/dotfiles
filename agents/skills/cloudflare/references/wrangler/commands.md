@@ -1,6 +1,15 @@
 # Wrangler command examples
 
-Read the entrypoint first. Verify examples against the installed version and current official docs; execute mutations only within user authorization.
+Read [README.md](./README.md) first. Verify examples against the installed version and current official docs; execute mutations only within user authorization.
+
+## CLI rules
+
+- Check the project toolchain first: inspect the package manifest, lockfile, scripts, and installed Wrangler version. Use the project's installed executable or package script; a bare `wrangler` below is shorthand for that verified invocation. Do not run an `npx` command that downloads a package merely to answer a question.
+- Install or update Wrangler only when required by authorized implementation, using the project's package manager and a compatible version. Prefer existing Wrangler commands over custom API wrappers when they meet the task safely.
+- Use `wrangler.jsonc` (newer features are JSON-only). Preserve an existing tested `compatibility_date`; choose the current date for a new project and verify compatibility changes before updating.
+- Run `wrangler types` after config changes; `wrangler check startup` to profile startup time; use `env.staging` / `env.production` for environments. Local dev uses local simulation unless a binding sets `remote: true`.
+- Check the account, environment, and local/remote target before a mutation. Never put secret values in command arguments, logs, or committed config.
+- Hyperdrive credential setup uses the dashboard or an approved API integration; its CLI password flags are not a protected secret-input channel.
 
 ## Configuration (wrangler.jsonc)
 

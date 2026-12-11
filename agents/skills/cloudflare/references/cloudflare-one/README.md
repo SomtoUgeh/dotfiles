@@ -1,8 +1,3 @@
----
-name: cloudflare-one
-description: "Design, configure, troubleshoot, or review Cloudflare One Zero Trust/SASE: Access, Gateway, WARP, Tunnel, WAN, DLP, CASB, device posture, and identity."
----
-
 # Cloudflare One
 
 Before citing limits, settings, API fields, category IDs, or exact UI paths, retrieve current information from the [Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/), the Cloudflare docs MCP server, or the Cloudflare API schema.
