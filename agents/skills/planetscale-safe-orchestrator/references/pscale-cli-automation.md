@@ -1,30 +1,16 @@
----
-name: planetscale-pscale-cli-automation
-description: >-
-  Use the PlanetScale CLI (pscale) from automated agents with --format json,
-  auth check, pscale sql, and per-command --force. Run before other PlanetScale
-  skills when driving pscale directly. Use when the user asks to automate
-  pscale, run CLI commands headless, or verify pscale auth from an agent.
----
-
 # PlanetScale CLI automation
 
 ## Purpose
 
-Teach agents how to invoke `pscale` non-interactively. This skill covers **CLI
+Teach agents how to invoke `pscale` non-interactively. This reference covers **CLI
 conventions only**. Operational workflows (inventory, safety review, schema
-recommendations) use the other skills in this repo — start with
-`../planetscale-safe-orchestrator/SKILL.md` for a full assessment.
+recommendations) are the other phases of the [orchestrator](../SKILL.md).
 
-## Two AGENTS.md files (do not confuse them)
+## AGENTS.md
 
-| Document | Where | Purpose |
-|----------|-------|---------|
-| **CLI agent guide** | Shipped with `pscale` (`AGENTS.md` in the CLI repo, or `pscale agent-guide`) | How to call `pscale`: auth, `--format json`, flag placement, `pscale sql` |
-| **Project agent guide** | Your application repository's `AGENTS.md` | Which org, database, branch, engine, prod branch, MCP scope, approval rules |
-
-Do not edit project `AGENTS.md` without operator approval (see
-`../planetscale-mcp-agent-operating-model/SKILL.md`).
+The CLI agent guide (shipped with `pscale`) and the project `AGENTS.md` are
+different documents; see [mcp-agent-operating-model.md](mcp-agent-operating-model.md)
+for the distinction. Do not edit project `AGENTS.md` without operator approval.
 
 ## Bootstrap (always start here)
 
@@ -70,17 +56,10 @@ for multi-keyspace databases.
   --format json` for the current URL).
 - **Shell scripts and coding agents** — use `pscale` with `--format json` as above.
 
-## When this skill is not enough
+## When this is not enough
 
-Install the full PlanetScale skills pack (if not already):
-
-```sh
-git clone https://github.com/planetscale/skills.git && cd skills && script/setup
-# or: npx skills add planetscale/skills -g -y
-```
-
-Then run sub-skills or `../planetscale-safe-orchestrator/SKILL.md` for database operations
-beyond basic CLI invocation.
+For database operations beyond basic CLI invocation, follow the phases in the
+[orchestrator](../SKILL.md).
 
 ## Current conventions source of truth
 

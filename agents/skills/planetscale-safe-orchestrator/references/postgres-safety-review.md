@@ -1,8 +1,3 @@
----
-name: planetscale-postgres-safety-review
-description: Review PlanetScale Postgres for Traffic Control, query tags, roles, pg_strict, backups/PITR, private connectivity, webhooks, branches, and safe agent operation.
----
-
 # Postgres safety review
 
 ## Purpose
@@ -87,7 +82,7 @@ contradiction or inconsistency.
 Recommend:
 
 - Treat raw query collection as a capability, per
-  `../planetscale-query-insights-and-tags/SKILL.md`: when pattern-level data cannot
+  [query-insights-and-tags.md](query-insights-and-tags.md): when pattern-level data cannot
   isolate a pathological invocation, raw collection is the mechanism that
   can. Where the customer's data-handling requirements constrain it,
   scoped enablement (incident windows, defined retention) and leaving

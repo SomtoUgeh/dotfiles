@@ -1,8 +1,3 @@
----
-name: planetscale-codebase-sqlcommenter-instrumentation
-description: Inspect an application repository connected to PlanetScale and recommend SQLCommenter-compatible query tagging packages and conventions.
----
-
 # Codebase SQLCommenter instrumentation
 
 ## Purpose

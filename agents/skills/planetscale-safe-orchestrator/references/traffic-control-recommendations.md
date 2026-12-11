@@ -1,8 +1,3 @@
----
-name: planetscale-traffic-control-recommendations
-description: Build a safe recommendation plan for PlanetScale Postgres Database Traffic Control budgets and rules without applying them.
----
-
 # Database Traffic Control recommendations
 
 ## Purpose

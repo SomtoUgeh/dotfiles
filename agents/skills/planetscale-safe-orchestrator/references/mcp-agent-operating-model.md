@@ -1,8 +1,3 @@
----
-name: planetscale-mcp-agent-operating-model
-description: Configure safe agent behavior around PlanetScale MCP, Insights, schema recommendations, and repository work without autonomous production mutation.
----
-
 # MCP agent operating model
 
 ## Purpose
@@ -24,7 +19,7 @@ Two different documents both named `AGENTS.md` serve different purposes:
 1. **CLI agent guide** — shipped with `pscale` (`AGENTS.md` in the
    [planetscale/cli](https://github.com/planetscale/cli) repo, or
    `pscale agent-guide --format json`). Covers auth, `--format json`, flag
-   placement, and `pscale sql`. Load skill `planetscale-pscale-cli-automation` for the
+   placement, and `pscale sql`. Read [pscale-cli-automation.md](pscale-cli-automation.md) for the
    same conventions inside this skills pack.
 
 2. **Project agent guide** — your application repository's `AGENTS.md` (or

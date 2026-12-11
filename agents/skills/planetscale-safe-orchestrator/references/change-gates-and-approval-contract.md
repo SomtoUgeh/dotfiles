@@ -1,8 +1,3 @@
----
-name: planetscale-change-gates-and-approval-contract
-description: Enforce explicit approval gates for any PlanetScale, database, repository, credential, network, or automation mutation.
----
-
 # Change gates and approval contract
 
 ## Purpose

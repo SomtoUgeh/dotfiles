@@ -1,8 +1,3 @@
----
-name: planetscale-readonly-inventory
-description: Collect read-only evidence about PlanetScale org, database, branches, webhooks, backups, roles, Insights, recommendations, and traffic configuration.
----
-
 # Read-only inventory
 
 ## Purpose

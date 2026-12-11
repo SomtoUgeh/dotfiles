@@ -1,8 +1,3 @@
----
-name: planetscale-schema-recommendations-agent-loop
-description: Safely triage PlanetScale schema recommendations and turn them into reviewed branches, migrations, issues, or pull requests without applying production changes.
----
-
 # Schema recommendations agent loop
 
 ## Purpose

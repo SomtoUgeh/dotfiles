@@ -1,8 +1,3 @@
----
-name: planetscale-webhook-automation-recommendations
-description: Recommend webhook subscriptions and safe automation patterns for PlanetScale alerts, anomalies, schema recommendations, deploy requests, and agent workflows.
----
-
 # Webhook automation recommendations
 
 ## Purpose

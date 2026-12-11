@@ -1,8 +1,3 @@
----
-name: planetscale-best-practices-matrix
-description: A concise feature matrix for deciding which PlanetScale safety, observability, and automation recommendations apply by engine.
----
-
 # Best-practices matrix
 
 ## Purpose

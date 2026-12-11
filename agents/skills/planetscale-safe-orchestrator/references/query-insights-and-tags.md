@@ -1,8 +1,3 @@
----
-name: planetscale-query-insights-and-tags
-description: Use PlanetScale Insights and SQLCommenter-style query tags to attribute database load, identify risky queries, and prepare safe Traffic Control or schema recommendations.
----
-
 # Query Insights and tags
 
 ## Purpose
