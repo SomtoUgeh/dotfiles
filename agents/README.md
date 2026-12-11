@@ -73,7 +73,7 @@ explicit user-choice overrides. Keep installed plugin files unmodified so
 upgrades retain their tools, templates, and other skills.
 
 The shared library also keeps one entry point for research (`research`),
-general motion (`animate`), and UI polish (`emil-design-engineering`).
+general motion (`animate`), and UI polish (`emil-design-eng`).
 `shaping` owns problem definition. Specialized motion skills keep their
 separate jobs.
 

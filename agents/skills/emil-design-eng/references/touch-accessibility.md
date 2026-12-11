@@ -46,8 +46,12 @@ button, a, input {
 WCAG 2.2 Level AA requires pointer targets to be at least 24×24 CSS pixels or
 meet a listed spacing or other exception. For touch-heavy controls, aim for a
 comfortable 44×44px hit area; 44×44 is also the WCAG enhanced Level AAA target,
-not the Level AA minimum. See [focused-polish.md](focused-polish.md#pointer-target-sizes)
-for the standards and platform distinction.
+not the Level AA minimum. See
+[SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum) (Level AA)
+and [SC 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced)
+(Level AAA). Platform units differ; for example,
+[Apple's accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility)
+specifies points for Apple platform controls.
 
 ```css
 .icon-button {
@@ -161,11 +165,11 @@ Illustrations built in code should have proper `aria-label` attribute:
 
 ### Reduced Motion
 
-See [animations.md](animations.md) for `prefers-reduced-motion` implementation. Every animation needs reduced motion support.
+See [animation-accessibility.md](../../animate/references/animation-accessibility.md) for `prefers-reduced-motion` implementation. Every animation needs reduced motion support.
 
 ### Videos
 
-Use the tested [media recipe](../animation-accessibility/SNIPPETS.md#autoplaying-video): native controls remain available, play() rejection is handled, and enabling reduced motion pauses ongoing playback. In React, use `playsInline`, not the HTML spelling `playsinline`; read browser preferences through an SSR-safe subscription, not `window` during render.
+Use the tested [media recipe](../../animate/references/animation-accessibility/SNIPPETS.md#autoplaying-video): native controls remain available, play() rejection is handled, and enabling reduced motion pauses ongoing playback. In React, use `playsInline`, not the HTML spelling `playsinline`; read browser preferences through an SSR-safe subscription, not `window` during render.
 
 ### Time-Limited Actions
 

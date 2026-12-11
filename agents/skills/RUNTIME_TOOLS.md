@@ -123,7 +123,7 @@ record setup evidence, not continuous health guarantees.
 | Delegation and integration | p3-stack `p3-mode` delegation rules; `swarm` for parallel workers | Provider-specific delegation workflows |
 | Problem shaping | Shared `shaping` | Duplicate brainstorming methods |
 | General motion decisions | Shared `animate` | Duplicate general animation guidance |
-| UI polish | Shared `emil-design-engineering`, including focused polish | Duplicate UI-polish checklists |
+| UI polish | Shared `emil-design-eng` | Duplicate UI-polish checklists |
 | Source-backed research and implementation documentation | Shared `research`; implementation checks are a reference | Separate docs-first research workflow |
 | Codebase security audits, pen tests, and vulnerability research | Shared `security-audit`; diff review stays with `code-review` and its `security-sentinel` lane | Built-in Claude `security-review` |
 
