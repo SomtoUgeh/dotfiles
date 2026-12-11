@@ -1,67 +1,68 @@
 ---
-title: Load External Scripts Without Blocking Rendering
+title: Use defer or async on Script Tags
 impact: HIGH
-impactDescription: avoids parser-blocking scripts and respects framework loading semantics
-tags: rendering, script, async, next-script, performance
+impactDescription: eliminates render-blocking
+tags: rendering, script, defer, async, performance
 ---
 
-## Load External Scripts Without Blocking Rendering
+## Use defer or async on Script Tags
 
-**Impact: HIGH (avoids render-blocking scripts)**
+**Impact: HIGH (eliminates render-blocking)**
 
-In React, use an external `<script async>` when the script can execute independently. React can hoist and deduplicate async scripts rendered by components. Do not recommend `defer` as the general React solution: React's streaming and deduplication behavior is designed around scripts with `async={true}`.
+Script tags without `defer` or `async` block HTML parsing while the script downloads and executes. This delays First Contentful Paint and Time to Interactive.
 
-**Incorrect: parser-blocking script**
+- **`defer`**: Downloads in parallel, executes after HTML parsing completes, maintains execution order
+- **`async`**: Downloads in parallel, executes immediately when ready, no guaranteed order
 
-```tsx
-export default function Analytics() {
-  return <script src="https://example.com/analytics.js" />
-}
-```
+Use `defer` for scripts that depend on DOM or other scripts. Use `async` for independent scripts like analytics.
 
-**Correct: independent external script**
+**Incorrect (blocks rendering):**
 
 ```tsx
-export default function Analytics() {
-  return <script async src="https://example.com/analytics.js" />
-}
-```
-
-For Next.js, use `next/script` so the framework controls placement and loading. Use `afterInteractive` for scripts that should load after hydration and `lazyOnload` for low-priority scripts.
-
-```tsx
-// app/analytics.tsx
-import Script from 'next/script'
-
-export function Analytics() {
+export default function Document() {
   return (
-    <Script
-      src="https://example.com/analytics.js"
-      strategy="afterInteractive"
-    />
-  )
-}
-```
-
-Reserve `beforeInteractive` for critical, site-wide scripts. In the App Router it must be placed in the root `app/layout.tsx` file.
-
-```tsx
-// app/layout.tsx
-import Script from 'next/script'
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en">
-      <body>{children}</body>
-      <Script src="/scripts/critical.js" strategy="beforeInteractive" />
+    <html>
+      <head>
+        <script src="https://example.com/analytics.js" />
+        <script src="/scripts/utils.js" />
+      </head>
+      <body>{/* content */}</body>
     </html>
   )
 }
 ```
 
-Do not use `beforeInteractive` for ordinary analytics or page-specific scripts; it is injected into the initial HTML and loads before Next.js hydration.
+**Correct (non-blocking):**
 
-References:
+```tsx
+export default function Document() {
+  return (
+    <html>
+      <head>
+        {/* Independent script - use async */}
+        <script src="https://example.com/analytics.js" async />
+        {/* DOM-dependent script - use defer */}
+        <script src="/scripts/utils.js" defer />
+      </head>
+      <body>{/* content */}</body>
+    </html>
+  )
+}
+```
 
-- [React `<script>`](https://react.dev/reference/react-dom/components/script)
-- [Next.js Script component](https://nextjs.org/docs/app/api-reference/components/script)
+**Note:** In Next.js, prefer the `next/script` component with `strategy` prop instead of raw script tags:
+
+```tsx
+import Script from 'next/script'
+
+export default function Page() {
+  return (
+    <>
+      <Script src="https://example.com/analytics.js" strategy="afterInteractive" />
+      <Script src="/scripts/utils.js" strategy="beforeInteractive" />
+    </>
+  )
+}
+```
+
+Reference: [MDN - Script element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/script#defer)

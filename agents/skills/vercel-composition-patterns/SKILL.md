@@ -1,6 +1,15 @@
 ---
 name: vercel-composition-patterns
-description: "Refactor React component APIs with boolean-prop proliferation, compound components, render props, or context. Use for reusable composition and component-library design."
+description:
+  React composition patterns that scale. Use when refactoring components with
+  boolean prop proliferation, building flexible component libraries, or
+  designing reusable APIs. Triggers on tasks involving compound components,
+  render props, context providers, or component architecture. Includes React 19
+  API changes.
+license: MIT
+metadata:
+  author: vercel
+  version: '1.0.0'
 ---
 
 # React Composition Patterns
@@ -57,7 +66,7 @@ Reference these guidelines when:
 
 > **⚠️ React 19+ only.** Skip this section if using React 18 or earlier.
 
-- `react19-no-forwardref` - Use ref as a prop in React 19; keep `useContext()` for ordinary context reads
+- `react19-no-forwardref` - Don't use `forwardRef`; use `use()` instead of `useContext()`
 
 ## How to Use
 
@@ -77,4 +86,4 @@ Each rule file contains:
 
 ## Full Compiled Document
 
-For the complete guide with all rules expanded: `AGENTS.md`
+For the complete guide with all rules expanded: `REFERENCE.md`

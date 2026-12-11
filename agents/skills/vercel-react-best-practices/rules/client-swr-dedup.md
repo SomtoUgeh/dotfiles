@@ -7,7 +7,7 @@ tags: client, swr, deduplication, data-fetching
 
 ## Use SWR for Automatic Deduplication
 
-Preserve the application’s existing data-fetching library and use its deduplication, caching, and revalidation features. The examples below apply to projects already using SWR; TanStack Query or another established owner should retain the same responsibility. Choose a new library only when the task requires that decision.
+SWR enables request deduplication, caching, and revalidation across component instances.
 
 **Incorrect (no deduplication, each instance fetches):**
 
@@ -35,17 +35,17 @@ function UserList() {
 **For immutable data:**
 
 ```tsx
-import useSWRImmutable from 'swr/immutable'
+import { useImmutableSWR } from '@/lib/swr'
 
 function StaticContent() {
-  const { data } = useSWRImmutable('/api/config', fetcher)
+  const { data } = useImmutableSWR('/api/config', fetcher)
 }
 ```
 
 **For mutations:**
 
 ```tsx
-import useSWRMutation from 'swr/mutation'
+import { useSWRMutation } from 'swr/mutation'
 
 function UpdateButton() {
   const { trigger } = useSWRMutation('/api/user', updateUser)
