@@ -9,7 +9,7 @@ This skill writes and reviews interface copy such as labels, errors, empty state
 
 A deliberate brand voice is not a defect. Raise a departure from plain language only when it creates inconsistency, ambiguity, translation risk or a tone the stakes don't support. Rewording that merely suits your taste is not a finding.
 
-How copy renders, including `text-transform`, truncation and smart punctuation, belongs to `better-typography`. Error markup, announcements and the attributes that carry accessible names belong to `better-accessibility`. Room for translated strings belongs to `better-layout`.
+How copy renders, including `text-transform`, truncation and smart punctuation, belongs to the [typography reference](../better-interface/references/better-typography.md). Error markup, announcements and the attributes that carry accessible names belong to the [accessibility reference](../better-interface/references/better-accessibility.md). Room for translated strings belongs to the [layout reference](../better-interface/references/better-layout.md).
 
 ## Inventory the existing strings first
 
@@ -54,7 +54,7 @@ Never assemble a sentence from fragments around a variable (`"You have " + n + "
 
 A button label starts with a verb naming the action: "Send", "Save draft", "Delete project". Never "OK!" or "Let's go!".
 
-An icon-only button's accessible name follows the same rule. It names the action, "Delete project", never the glyph, "Trash icon". The attribute that carries it is `better-accessibility`'s.
+An icon-only button's accessible name follows the same rule. It names the action, "Delete project", never the glyph, "Trash icon". The attribute that carries it belongs to the [accessibility reference](../better-interface/references/better-accessibility.md).
 
 ## Links describe their destination
 
@@ -95,7 +95,7 @@ Confirm before acting when the action cannot be reversed, affects other people o
 - The buttons are verb plus object, `Delete project` and `Cancel`, never `Yes` and `No`.
 - For an account, a workspace or a repository, ask the person to type the object's name.
 
-Templates are in [patterns.md](patterns.md#destructive-flows). The destructive button's distinct color is `better-colors`'.
+Templates are in [patterns.md](patterns.md#destructive-flows). The destructive button's distinct color belongs to the [colors reference](../better-interface/references/better-colors.md).
 
 ## Empty states point forward
 
@@ -117,7 +117,7 @@ Loading, saving and success copy is in [patterns.md](patterns.md#status-copy).
 
 ## Placeholders show an example
 
-A placeholder shows a realistic example in the format the field accepts, `name@example.com` or `DD/MM/YYYY`, never an instruction. Whether the field also needs a visible label is `better-accessibility`'s.
+A placeholder shows a realistic example in the format the field accepts, `name@example.com` or `DD/MM/YYYY`, never an instruction. Whether the field also needs a visible label belongs to the [accessibility reference](../better-interface/references/better-accessibility.md).
 
 ## Before you finish
 

@@ -1,14 +1,8 @@
----
-name: interface-review
-disable-model-invocation: true
-description: Reviews a branch, pull request or uncommitted change for the interface problems it introduced or regressed, across accessibility, layout, writing, typography, color and UI.
----
+# Interface review (diff mode)
 
-# Interface review
+This mode reviews a change rather than a screen. It resolves the scope, expands the changed files to the surfaces they affect, reads both sides of the diff and classifies every finding.
 
-This skill reviews a change rather than a screen. It resolves the scope, expands the changed files to the surfaces they affect, reads both sides of the diff and classifies every finding.
-
-It owns the scope, the classification and the change-scoped report. Domain rules belong to the `better-*` skills. Severity, consolidation, coverage, the cap and the verdict belong to `better-interface`, which this skill hands the review to.
+It owns the scope, the classification and the change-scoped report. Domain rules belong to the domain references listed in [SKILL.md](../SKILL.md#references). Severity, consolidation, coverage, the cap and the verdict belong to the main review in [SKILL.md](../SKILL.md), which this mode continues into.
 
 Correctness, tests, security and performance belong to the project's general code review. Name such a concern once, point at that review and drop it.
 
@@ -22,7 +16,7 @@ Read the whole diff before forming an opinion of it. A skimmed diff produces fin
 
 ### 1. Resolve the change scope first
 
-The whole invocation is the target, so `/interface-review pr 482` reviews pull request 482. [Scope resolution](scope-resolution.md) holds the accepted targets and how each resolves.
+The whole invocation is the target, so a request for `pr 482` reviews pull request 482. [Scope resolution](interface-review/scope-resolution.md) holds the accepted targets and how each resolves.
 
 With no target supplied, resolve in this order and stop at the first match:
 
@@ -30,20 +24,20 @@ With no target supplied, resolve in this order and stop at the first match:
 2. The working tree is dirty. Review the uncommitted changes.
 3. Neither. There is no change to review, so follow **With no change, ask rather than invent one**.
 
-Record the base commit of the resolved range as `$BASE` and name it in the scope block. Every command in this skill and its references uses it.
+Record the base commit of the resolved range as `$BASE` and name it in the scope block. Every command in this mode and its references uses it.
 
-Exclude lockfiles, snapshots, generated output, vendored code and binaries per [Excluded paths](scope-resolution.md#excluded-paths), and name what you excluded. If nothing survives the exclusions, treat it as no change.
+Exclude lockfiles, snapshots, generated output, vendored code and binaries per [Excluded paths](interface-review/scope-resolution.md#excluded-paths), and name what you excluded. If nothing survives the exclusions, treat it as no change.
 
 ### 2. With no change, ask rather than invent one
 
 A clean tree with nothing ahead of the merge base means there is no change to review. Never fall back to `HEAD~1..HEAD` on your own. The last commit is whatever happened to land, often a merge or someone else's work.
 
-Gather the facts in [Nothing to review](scope-resolution.md#nothing-to-review), state them, then offer these routes and wait:
+Gather the facts in [Nothing to review](interface-review/scope-resolution.md#nothing-to-review), state them, then offer these routes and wait:
 
 - **The open pull request** on the current branch, first when there is one. A branch whose commits already landed resolves to no change, while its pull request is still exactly what the user meant.
 - **The last commit**, `HEAD~1..HEAD`, named by short SHA and subject so the user sees what they would get.
 - **A target they name**, such as `pr <n>`, a branch, a ref or a range.
-- **A whole-repository interface audit**, which is not a change review. Hand it to `better-interface` as a repository-scope review, without this skill's scope block, statuses or pre-existing section.
+- **A whole-repository interface audit**, which is not a change review. Run it as a repository-scope review in the main mode of [SKILL.md](../SKILL.md), without this mode's scope block, statuses or pre-existing section.
 
 Where exclusions emptied the scope, name the excluded files in the offer. Never report a review of nothing as `Approve`.
 
@@ -53,13 +47,13 @@ A changed file is evidence, not the review subject. Its **blast radius** is the 
 
 Expand one hop by default, to the direct importers and callers. Expand a second hop only for design tokens, theme values and shared primitives, where one line reaches the whole product.
 
-Review at most five consumers in total across both hops, ordered by [the rule in Scope resolution](scope-resolution.md#expanding-to-consumers). State how many you did not expand, since an unstated cutoff reads as completeness.
+Review at most five consumers in total across both hops, ordered by [the rule in Scope resolution](interface-review/scope-resolution.md#expanding-to-consumers). State how many you did not expand, since an unstated cutoff reads as completeness.
 
 ### 4. Read the removed lines
 
-Regressions are invisible in the post-change state. Read the `-` side of every hunk against [Removed signals](removed-signals.md).
+Regressions are invisible in the post-change state. Read the `-` side of every hunk against [Removed signals](interface-review/removed-signals.md).
 
-A signal is a lead, not a finding. A removal is a regression only when nothing in the change replaces it, and the domain skill owns that judgement. Route each unmatched removal to its owner, report only what that skill confirms and status it `Regression`.
+A signal is a lead, not a finding. A removal is a regression only when nothing in the change replaces it, and the domain reference owns that judgement. Route each unmatched removal to its owner, report only what that reference confirms and status it `Regression`.
 
 ### 5. Classify every finding
 
@@ -92,17 +86,15 @@ This is how you find the **incomplete** change, which a surface review misses be
 
 Do not report scope creep. Whether a change does too much is a process question, not an interface one.
 
-### 7. Hand the review to `better-interface`
+### 7. Continue in the main review
 
-Hand `better-interface` the scope block, the affected surfaces and a status on every finding, and report in the format below.
-
-If `better-interface` is unavailable, report the resolved scope and the file inventory, name it as the missing skill and stop. Do not invent a severity scale, a cap or a verdict.
+Feed the scope block, the affected surfaces and a status on every finding into the main review in [SKILL.md](../SKILL.md), and report in the format below. Severity, the cap, consolidation and the verdict come from there. Do not invent a separate scale.
 
 ### 8. Never mutate the working tree
 
 A change review is read-only, including the checkout. `git fetch` writes only to `.git` and is permitted. `gh pr checkout`, `git checkout`, `git switch` and `git stash` rewrite the files the author has open, so they are never permitted. Fetch pull request refs and read them in place.
 
-Rendered verification is opt-in here, in place of `better-interface`'s **Verify what can be verified**. Mark visual and runtime claims **Not verified** unless the project exposes a cheap preview or the user asks for a rendered review. For `working` and `branch`, the checkout already is the head, so render it in place. For any other target, render an isolated worktree such as `git worktree add /tmp/review-<n> refs/remotes/pr/<n>` and remove it when done.
+Rendered verification is opt-in here, in place of **Verify what can be verified** in [SKILL.md](../SKILL.md). Mark visual and runtime claims **Not verified** unless the project exposes a cheap preview or the user asks for a rendered review. For `working` and `branch`, the checkout already is the head, so render it in place. For any other target, render an isolated worktree such as `git worktree add /tmp/review-<n> refs/remotes/pr/<n>` and remove it when done.
 
 ## Before you finish
 
@@ -111,8 +103,8 @@ Rendered verification is opt-in here, in place of `better-interface`'s **Verify 
 | The scope block counts only uncommitted files while `HEAD` is ahead of the merge base | Review the branch range plus the uncommitted changes, with both counts |
 | A report on `HEAD~1..HEAD` the user never chose | State the facts and offer the routes in **With no change, ask rather than invent one** |
 | A changed shared component with no consumer under `Surfaces expanded` | Expand to its consumers and name the ones you skipped |
-| A deleted `aria-label`, `outline` or `prefers-reduced-motion` with no finding and no note | Route it to its owner through [Removed signals](removed-signals.md) |
-| A `Regression` whose removed attribute reappears elsewhere in the diff | Check the [equivalent replacements](removed-signals.md#equivalent-replacements) first |
+| A deleted `aria-label`, `outline` or `prefers-reduced-motion` with no finding and no note | Route it to its owner through [Removed signals](interface-review/removed-signals.md) |
+| A `Regression` whose removed attribute reappears elsewhere in the diff | Check the [equivalent replacements](interface-review/removed-signals.md#equivalent-replacements) first |
 | A finding on an untouched consumer of a changed token statused `Pre-existing` | The change caused it, so it is `Introduced` or `Regression` |
 | A line outside every hunk statused `Introduced` with no causing change named | Blame it against the reviewed range |
 | `gh pr checkout` or `git switch` in the command log | Fetch the ref and read files with `git show` |
@@ -132,7 +124,7 @@ Open with the scope block:
 | Excluded | `pnpm-lock.yaml`, `src/__snapshots__/`, lockfile and snapshots |
 | Surfaces expanded | `CheckoutPage`, `SettingsPanel`; 3 further `Button` consumers not expanded |
 
-The coverage table from `better-interface` follows it. A domain with no evidence in the change scope is `Not reviewed: no evidence in the change scope`, which is a coverage statement rather than a gap.
+The coverage table from [review-format.md](../review-format.md) follows it. A domain with no evidence in the change scope is `Not reviewed: no evidence in the change scope`, which is a coverage statement rather than a gap.
 
 Then the findings, with a `Status` column per **Classify every finding**:
 
@@ -148,4 +140,4 @@ Then `Pre-existing` findings, at most three, highest severity first, stated plai
 | --- | --- | --- | --- |
 | MEDIUM | Typography | `src/Toolbar.tsx:7` | Numeric badges use proportional figures; predates this change |
 
-Verification and the verdict follow in `better-interface`'s format.
+Verification and the verdict follow in [review-format.md](../review-format.md).

@@ -1,6 +1,6 @@
 # Review output format
 
-This is the format for a review `better-interface` orchestrates.
+This is the format for a review this skill orchestrates.
 
 ## Scope and coverage
 
@@ -10,7 +10,7 @@ State the exact scope, stack and styling conventions, the project convention doc
 | --- | --- | --- |
 | Accessibility | Files, components, states or checks | Findings count or `Clear` |
 
-Include every domain listed under **Use domain skills as the sources of truth**. `Clear` means inspected with no actionable finding; `Not reviewed` must explain why.
+Include every domain listed under **Use the domain references as the sources of truth**. `Clear` means inspected with no actionable finding; `Not reviewed` must explain why.
 
 ## Findings
 
@@ -21,7 +21,7 @@ One table, ordered by severity, then by reach:
 | HIGH | Accessibility | `src/Dialog.tsx:42` | `<button><XIcon /></button>` | Add `aria-label="Close"` and hide the icon from the accessibility tree | The icon-only control has no accessible name |
 
 - **Severity** comes from **Rank by user impact**.
-- **Domain** is the owning skill without the `better-` prefix.
+- **Domain** is the owning reference or skill without the `better-` prefix.
 - **Location** is `path/to/file:line`, or the exact screen and component when the artifact has no source files.
 - **Before** and **After** show the current implementation and an actionable replacement, each in its own cell.
 - **Why** names the violated principle and its user impact.
@@ -43,4 +43,4 @@ End with one of two:
 
 ## Change-scoped reviews
 
-When `interface-review` hands the review back, use its `## Review output format`. It adds the scope block, a `Status` column and the pre-existing section to the sections above.
+In diff mode, use the `## Review output format` in [references/interface-review.md](references/interface-review.md#review-output-format). It adds the scope block, a `Status` column and the pre-existing section to the sections above.
