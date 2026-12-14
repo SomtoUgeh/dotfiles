@@ -516,8 +516,18 @@ W
       todo "Executor: claude mcp add executor_v2 failed (is Claude installed?); run vm-setup $P agents again"
     claude mcp get executor_v2_local >/dev/null 2>&1 || claude mcp add --scope user executor_v2_local "$HOME/.local/bin/executor-v2-mac-mcp" >/dev/null 2>&1 ||
       todo "Executor: claude mcp add executor_v2_local failed; run vm-setup $P agents again"
-    grep -q 'mcp_servers.executor_v2' "$HOME/.codex/config.toml" 2>/dev/null ||
-      codex mcp add executor_v2 --url 'https://executor-v2.julds.com/mcp?elicitation_mode=browser' >/dev/null 2>&1 || true
+    # No Codex executor_v2 entry: T3 hands Codex its own stdio executor_v2, and a second entry with a
+    # url under the same name makes Codex fail ("url is not supported for stdio"). Strip any old one.
+    python3 - "$HOME/.codex/config.toml" <<'PY' || true
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+if p.exists():
+    t = p.read_text()
+    n = re.sub(r'\[mcp_servers\.executor_v2\]\nurl = [^\n]*\n\n?', '', t)
+    if n != t:
+        p.write_text(n)
+PY
     put_t3_executor
   else
     todo "Executor: no ~/.config/executor-v2/cloud.token (add the shared secret files to boat environment $BOAT_ENV)"
