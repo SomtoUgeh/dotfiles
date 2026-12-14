@@ -62,34 +62,14 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   others' edits, respect dependencies and concurrency limits, and verify returned
   findings. Keep one lead reviewer; do dependent work sequentially.
 - Run focused checks for the changed behavior and error paths. Do not mirror
-  trivial implementation details with tests. Broaden or repeat checks only for
-  new changes, failures, or unresolved concerns. Report actual evidence and
-  unverified runtime/integration coverage accurately.
-- Use the active runtime's declared tools and selected model. Consult
-  [RUNTIME_TOOLS.md](../skills/RUNTIME_TOOLS.md) for capability fallbacks or
-  overlapping skill ownership when needed. Shared roles describe responsibilities;
-  do not invent tool, agent, or model identifiers. Verify the actual model before
-  promising an independent cross-model opinion; disclose unavailable independence.
-- Use only Claude Sonnet and Claude Opus for agents and subagents: Sonnet for
-  implementation, Opus for hard work, reviews, and user-facing UI or copy. Use
-  no other model.
-- Use `code-review` closeout for ordinary ship gates, its axes mode for standards
-  and spec checks, and `code-review full` when exhaustive review is requested.
-  Verify and repair in-scope blockers; plan review's outside opinion is opt-in.
-- For version-sensitive work, match examples to released packages, installed
-  types/help, and current official docs. A skill's "latest" label is not evidence.
-  For Stripe work, read the [shared compatibility reference](../skills/research/references/stripe-compatibility.md)
-  alongside the native skill to correct bundled examples. Keep plugin caches
-  unmodified; recheck external contracts for the actual project.
+  trivial implementation details with tests.
 
 ## Engineering
 
 - Choose the simplest implementation that fully meets current requirements.
   Keep useful interfaces and supported harnesses; avoid speculative compatibility
   layers, premature abstractions, and unrelated refactors.
-- Strict types: no `any`, unsafe assertions, or non-null assertions unless the
-  user accepts the tradeoff. Use a functional core and imperative shell where
-  they fit. Prefer clear code over cleverness.
+- Prefer clear code over cleverness.
 - Python: use `uv` (`uv run`, `uv pip`, `uv venv`).
 - React: use `useEffect` only for synchronization with an external system.
   Derived data, events, and prop/state resets usually need no effect.
@@ -98,15 +78,11 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
 
 - Never push unless the user says to. Commit only within the requested workflow;
   do not switch branches for a discussion or review. Preserve SSH/signing workflows.
-- Stage explicit task paths and inspect the staged diff. Run `git status` after
-  staging and before committing. No `--no-verify` or force-adding ignored paths.
 - Branch: `feat/[ticket]-short-name` when ticketed; otherwise a conventional
   `type/name`. Commit: `type(TICKET-1234): description` or `type: description`.
 - PR title: `[ticket]: description` or `[type]: description`. Body: one short
   sentence, then bullets; no "Summary" / "Key Changes" headings or emojis.
 - Never comment on an open PR unless explicitly asked to comment on that PR.
-  This includes review submissions, inline comments, `gh pr comment`, and API
-  comments/reviews. Put findings in the conversation. Use `gh` when available.
 - Search recent branches and commits by recency first.
 
 ## Communication and shell
@@ -115,8 +91,3 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   information and technical details when they help. Cite evidence; missing proof
   means "not verified". No praise, flattery, or unnecessary explanation.
 - No emojis unless asked, except 🏁 after reading all requested context.
-- Create Markdown artifacts only when requested or necessary to the deliverable,
-  such as repairing a skill's missing reference.
-- Prefer `rg` / `rg --files`. Avoid buffered pipes such as `head`, `tail`, or
-  `less` for monitoring; use command flags. Set cwd or use absolute paths since
-  `cd` may not persist across tool calls.

@@ -286,3 +286,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 export PATH="$PATH:/Users/somto/.lmstudio/bin"
 # End of LM Studio CLI section
 
+
+
+# Added by Antigravity CLI installer
+export PATH="/Users/somto/.local/bin:$PATH"

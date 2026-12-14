@@ -2,28 +2,9 @@
   "$schema": "https://opencode.ai/config.json",
   "update": "auto",
   "model": "xai/grok-4.6",
-  "mcp": {
-    "servers": {
-      "executor_v2": {
-        "type": "remote",
-        "url": "https://executor-v2.julds.com/mcp?elicitation_mode=browser",
-      },
-      "context7": {
-        "type": "remote",
-        "url": "https://mcp.context7.com/mcp",
-        "oauth": false,
-      },
-      "cloudflare-docs": {
-        "type": "remote",
-        "url": "https://docs.mcp.cloudflare.com/mcp",
-        "oauth": false,
-      },
-      "shadcn": {
-        "type": "local",
-        "command": ["npx", "-y", "shadcn@4.19.1", "mcp"],
-      },
-    },
-  },
+  // T3 supplies both Executors through its shared MCP settings.
+  // Do not duplicate them or add direct service MCPs here.
+  "mcp": { "servers": {} },
   "permissions": [
     { "action": "*", "resource": "*", "effect": "allow" },
     { "action": "external_directory", "resource": "*", "effect": "allow" },
