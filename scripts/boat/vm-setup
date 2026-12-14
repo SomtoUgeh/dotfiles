@@ -518,16 +518,14 @@ W
       todo "Executor: claude mcp add executor_v2_local failed; run vm-setup $P agents again"
     # No Codex executor_v2 entry: T3 hands Codex its own stdio executor_v2, and a second entry with a
     # url under the same name makes Codex fail ("url is not supported for stdio"). Strip any old one.
-    python3 - "$HOME/.codex/config.toml" <<'PY' || true
-import re, sys
-from pathlib import Path
-p = Path(sys.argv[1])
-if p.exists():
-    t = p.read_text()
-    n = re.sub(r'\[mcp_servers\.executor_v2\]\nurl = [^\n]*\n\n?', '', t)
-    if n != t:
-        p.write_text(n)
-PY
+    python3 "$D/scripts/boat/strip-codex-executor-url.py" || true
+    # Watch the file too: setup scripts, `codex mcp add` and the agent server can all write it back
+    # between syncs. The script does nothing on a clean file, so the watcher settles after one pass.
+    local u=$HOME/.config/systemd/user wchanged=0
+    printf '[Unit]\nDescription=Remove the Codex executor_v2 url entry (clashes with the T3 stdio entry)\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 %s/scripts/boat/strip-codex-executor-url.py\n' "$D" | put "$u/codex-executor-url-guard.service" && wchanged=1
+    printf '[Unit]\nDescription=Watch ~/.codex/config.toml for an executor_v2 url entry\n[Path]\nPathChanged=%%h/.codex/config.toml\nUnit=codex-executor-url-guard.service\n[Install]\nWantedBy=default.target\n' | put "$u/codex-executor-url-guard.path" && wchanged=1
+    [ $wchanged = 1 ] && systemctl --user daemon-reload
+    systemctl --user enable --now -q codex-executor-url-guard.path 2>/dev/null || true
     put_t3_executor
   else
     todo "Executor: no ~/.config/executor-v2/cloud.token (add the shared secret files to boat environment $BOAT_ENV)"
