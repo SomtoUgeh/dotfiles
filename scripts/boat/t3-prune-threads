@@ -1,26 +1,38 @@
 #!/usr/bin/env node
-// Delete T3 threads nobody has touched for a while, so the T3 database and Boat saves stay small.
-// T3 has no setting for this (its Cleanup covers worktrees, browser files and logs only), so this
-// sends T3's own thread.delete command, the same one the app's Delete button sends.
+// Delete T3 threads that are finished or long idle, so the T3 database, Antigravity's own copies and
+// Boat saves stay small. T3 has no setting for this (its Cleanup covers worktrees, browser files and
+// logs only), so this sends T3's own thread.delete command, the same one the app's Delete button sends.
 //
-// Kept: pinned or snoozed threads, anything running or waiting on a background task, and any thread
-// updated in the last --days days (default 7). icb was cleaned this way by hand on 15 Dec 2026.
+// Deleted:
+//   - any thread nobody has touched for --days days (default 7)
+//   - finished agent threads after --done-days days (default 2): started by an agent, marked done
+//     (settled), and every linked pull request merged or closed. icb starts about 200 threads a day,
+//     so a 7-day rule alone left it with 1,500 live threads and a 3.9 GB database (15 Dec 2026).
+//   - with --ids FILE: exactly the thread ids in FILE (one per line), for a one-off clean-up
+// Always kept: pinned or snoozed threads, anything running or waiting on a background task.
 //
-// Usage: t3-prune-threads [--days 7] [--dry-run]
+// Afterwards it removes Antigravity's own conversation files for threads that no longer exist in T3
+// (T3 does not delete them; on icb they were 7.3 GB on 15 Dec 2026).
+//
+// Usage: t3-prune-threads [--days 7] [--done-days 2] [--ids FILE] [--dry-run]
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const daysArg = args.indexOf("--days");
-const days = daysArg >= 0 ? Number(args[daysArg + 1]) : 7;
+const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
+const days = Number(opt("--days", 7));
+const doneDays = Number(opt("--done-days", 2));
+const idsFile = opt("--ids", null);
 if (!Number.isFinite(days) || days < 3) throw new Error("--days must be 3 or more");
+if (!Number.isFinite(doneDays) || doneDays < 1) throw new Error("--done-days must be 1 or more");
 const origin = process.env.T3_ORIGIN ?? "http://127.0.0.1:3773";
 const PROTOCOL = "2";
 
 const home = process.env.HOME;
+const userdata = join(home, ".t3/userdata");
 const versions = join(home, ".t3/runtime/versions");
 const latest = readdirSync(versions)
   .filter((v) => !v.startsWith("."))
@@ -36,20 +48,55 @@ const headers = { Authorization: `Bearer ${issued.token}`, "x-t3-orchestration-p
 
 try {
   const shell = await (await fetch(`${origin}/api/orchestration/shell`, { headers })).json();
-  const cutoff = Date.now() - days * 86_400_000;
+  const now = Date.now();
   const all = [...(shell.threads ?? []), ...(shell.archivedThreads ?? [])].filter((t) => !t.deletedAt);
-  const old = all.filter((t) =>
-    !t.pinnedAt && !t.snoozedUntil && !t.activeRunId && !t.activityRunStatus &&
-    t.status !== "running" && !(t.pendingBackgroundTasks?.length) && !t.pendingRuntimeRequest &&
-    Date.parse(t.updatedAt) < cutoff);
-  const helpers = old.filter((t) => t.createdBy === "agent").length;
-  console.log(`threads: ${all.length}; idle over ${days} days: ${old.length} (${helpers} started by agents)`);
-  if (!dryRun && old.length > 0) await prune(old);
+  const busy = (t) => t.pinnedAt || t.snoozedUntil || t.activeRunId || t.activityRunStatus ||
+    t.status === "running" || t.pendingBackgroundTasks?.length || t.pendingRuntimeRequest;
+  const age = (t) => (now - Date.parse(t.updatedAt)) / 86_400_000;
+  const prState = prStates();
+  const finished = (t) => {
+    if (t.createdBy !== "agent" || !(t.settledAt || t.settledOverride === "settled")) return false;
+    const states = (t.pullRequests ?? []).map((p) => p.snapshot?.state);
+    if (!states.length && t.branchPullRequest) states.push(prState(t.branchPullRequest));
+    return states.length > 0 && states.every((s) => s === "merged" || s === "closed");
+  };
+  const ids = idsFile ? new Set(readFileSync(idsFile, "utf8").split(/\s+/).filter(Boolean)) : null;
+  const reason = new Map();
+  for (const t of all) {
+    if (busy(t)) continue;
+    if (ids) { if (ids.has(t.id)) reason.set(t, "listed"); continue; }
+    if (age(t) >= days) reason.set(t, "idle");
+    else if (age(t) >= doneDays && finished(t)) reason.set(t, "finished");
+  }
+  const count = (r) => [...reason.values()].filter((x) => x === r).length;
+  console.log(`threads: ${all.length}; to delete: ${reason.size}` +
+    (ids ? ` (listed ${count("listed")} of ${ids.size})` :
+      ` (idle over ${days} days: ${count("idle")}; finished agent work over ${doneDays} days: ${count("finished")})`));
+  if (!dryRun && reason.size > 0) await prune([...reason.keys()]);
+  if (!dryRun) await sleep(3000);
+  cleanAntigravity();
 } finally {
   try { execFileSync(t3, ["auth", "session", "revoke", issued.sessionId], { stdio: "ignore" }); } catch {}
 }
 
-async function prune(old) {
+// State of a branch pull request T3 knows only by number (no snapshot), via gh when it is signed in.
+function prStates() {
+  const cache = new Map();
+  return (pr) => {
+    const key = `${pr.repository}#${pr.number}`;
+    if (!cache.has(key)) {
+      let state = "unknown";
+      try {
+        state = execFileSync("gh", ["pr", "view", String(pr.number), "-R", pr.repository, "--json", "state", "-q", ".state"],
+          { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 20_000 }).trim().toLowerCase();
+      } catch {}
+      cache.set(key, state);
+    }
+    return cache.get(key);
+  };
+}
+
+async function prune(threads) {
   const ticket = await (await fetch(`${origin}/api/auth/websocket-ticket`, { method: "POST", headers })).json();
   const ws = new WebSocket(`${origin.replace(/^http/, "ws")}/ws?orchestrationProtocol=${PROTOCOL}&wsTicket=${encodeURIComponent(ticket.ticket)}`);
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
@@ -73,10 +120,55 @@ async function prune(old) {
   });
 
   let deleted = 0, failed = 0;
-  for (const t of old) {
+  for (const t of threads) {
     const exit = await call("orchestration.dispatchCommand", { type: "thread.delete", commandId: randomUUID(), threadId: t.id });
     if (exit?._tag === "Success") deleted++; else failed++;
   }
   ws.close();
   console.log(`deleted ${deleted}, failed ${failed}`);
 }
+
+// Antigravity keeps each conversation under antigravity-acp/{conversations,brain}/<uuid>. T3 records
+// those ids (URL-encoded) on its provider threads. Remove the ones whose every T3 thread is deleted,
+// and leave anything changed in the last hour or not known to T3 alone.
+function cleanAntigravity() {
+  const root = join(userdata, "providers/antigravity");
+  if (!existsSync(root)) return;
+  let DatabaseSync;
+  try { ({ DatabaseSync } = process.getBuiltinModule("node:sqlite")); } catch { return; }
+  const db = new DatabaseSync(join(userdata, "statev2.sqlite"), { readOnly: true });
+  db.exec("pragma busy_timeout = 30000");
+  const deletedThread = new Map(db.prepare(
+    "select thread_id, deleted_at is not null as gone from orchestration_v2_projection_threads").all()
+    .map((r) => [r.thread_id, Boolean(r.gone)]));
+  const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+  const decode = (s) => { for (let i = 0; i < 3; i++) { try { s = decodeURIComponent(s); } catch { break; } } return s; };
+  const live = new Set(), gone = new Set();
+  for (const r of db.prepare("select provider_thread_id, thread_id, provider_session_id, payload_json " +
+      "from orchestration_v2_projection_provider_threads where provider like '%antigravity%'").all()) {
+    const text = decode([r.provider_thread_id, r.provider_session_id, r.payload_json].join(" "));
+    for (const u of text.match(uuid) ?? []) (deletedThread.get(r.thread_id) === false ? live : gone).add(u);
+  }
+  db.close();
+  let files = 0, bytes = 0;
+  const size = (p) => { const s = statSync(p); if (!s.isDirectory()) return s.size;
+    return readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0); };
+  for (const instance of readdirSync(root)) {
+    const acp = join(root, instance, "antigravity-acp");
+    for (const dir of ["conversations", "brain"]) {
+      const base = join(acp, dir);
+      if (!existsSync(base)) continue;
+      for (const entry of readdirSync(base)) {
+        const id = entry.split(".")[0];
+        if (!gone.has(id) || live.has(id)) continue;
+        const p = join(base, entry);
+        if (Date.now() - statSync(p).mtimeMs < 3_600_000) continue;
+        files++; bytes += size(p);
+        if (!dryRun) rmSync(p, { recursive: true, force: true });
+      }
+    }
+  }
+  console.log(`antigravity: ${dryRun ? "would remove" : "removed"} ${files} entries for deleted threads (${(bytes / 2 ** 30).toFixed(2)} GB)`);
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
