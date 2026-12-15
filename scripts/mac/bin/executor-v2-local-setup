@@ -1,0 +1,16 @@
+#!/bin/bash
+# Load the local Executor 2 server (127.0.0.1:4312) and the stdio bridge (127.0.0.1:8930) as LaunchAgents.
+set -euo pipefail
+C="$HOME/.config/executor-v2-local"; A="$HOME/Library/LaunchAgents"; U="gui/$(id -u)"
+"$HOME/.local/share/executor-v2-lab/ev2" service stop >/dev/null 2>&1 || true
+for n in com.julds.executor-v2-local com.julds.executor-stdio-bridge; do
+  cp "$C/$n.plist" "$A/$n.plist"; xattr -d com.apple.quarantine "$A/$n.plist" 2>/dev/null || true
+  launchctl bootout "$U/$n" 2>/dev/null || true
+  launchctl bootstrap "$U" "$A/$n.plist"
+done
+xattr -d com.apple.quarantine "$HOME/code/personal/dotfiles/scripts/executor_stdio_bridge.mjs" 2>/dev/null || true
+sleep 6
+launchctl print "$U/com.julds.executor-v2-local" | grep -E 'state|pid' | head -2
+launchctl print "$U/com.julds.executor-stdio-bridge" | grep -E 'state|pid' | head -2
+curl -s -o /dev/null -w 'executor v2 local: %{http_code}\n' http://127.0.0.1:4312/
+echo done

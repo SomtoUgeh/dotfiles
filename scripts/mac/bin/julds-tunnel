@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Forward the AltSchool dev ports (5050, 8000-8007) from the julds boat VM to this Mac's loopback.
+# Replaces the old `ssh altschool-tunnel`. Ctrl-C stops all forwards.
+export BOAT_NO_UPDATE=1; B="$HOME/.ascii/bin/boat"; ID=$(awk '$1=="julds"{print $2}' "$HOME/.config/boat-vms"); pids=()
+trap 'kill "${pids[@]}" 2>/dev/null; exit 0' INT TERM
+for p in 5050 8000 8001 8002 8003 8004 8005 8006 8007; do "$B" forward "$ID" --remote $p --local $p >/dev/null 2>&1 & pids+=($!); done
+echo "Forwarding 5050 and 8000-8007 from julds. Ctrl-C to stop."; wait

@@ -244,7 +244,7 @@ async function handleBoatWebhook(req, env) {
       `${what} (${evt.type}) at ${evt.createdAt}.`,
       evt.data?.state ? `State: ${evt.data.previousState || "?"} -> ${evt.data.state}` : "",
       evt.data?.reason ? `Reason: ${evt.data.reason}` : "",
-      "", "Check: boat info bx_36hpjvre  |  Recover: boat recover bx_36hpjvre  |  Status page: https://wake.julds.com/?peek",
+      "", "Check: boat info bx_qgcecah7  |  Recover: boat recover bx_qgcecah7  |  Status page: https://wake.julds.com/?peek",
       `Event id: ${evt.id}`,
     ].filter(Boolean).join("\n"));
   }

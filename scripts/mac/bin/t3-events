@@ -1,0 +1,3 @@
+#!/bin/sh
+# t3-events: T3 Code MCP Events bridge for Aside. Source: ~/code/personal/dotfiles/scripts/t3_events.mjs
+exec "/Users/somto/.local/share/fnm/aliases/default/bin/node" "/Users/somto/code/personal/dotfiles/scripts/t3_events.mjs" "$@"

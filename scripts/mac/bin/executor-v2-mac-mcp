@@ -1,0 +1,6 @@
+#!/bin/sh
+# Local Executor for T3's shared MCP gateway. Uses the existing local API key.
+NODE="$HOME/.local/share/fnm/aliases/default/bin/node"
+KEY_FILE="$HOME/.local/share/executor-v2-lab/data/keys.json"
+T=$("$NODE" -e 'const fs=require("fs");process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).apiKey)' "$KEY_FILE") || exit 1
+exec "$NODE" "$HOME/.bun/install/global/node_modules/mcp-remote/dist/proxy.js" http://127.0.0.1:4312/mcp --transport http-only --allow-http --header "Authorization: Bearer $T"

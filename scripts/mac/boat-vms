@@ -1,0 +1,8 @@
+# name  sandbox-id   tailscale-host                        idle-stop
+# Read by vm, julds-autowake, julds-up/down/tunnel and julds-executor-bridge on the Mac (linked to
+# ~/.config/boat-vms by scripts/mac/install.sh); vm-new adds a row. Only live VMs: a row for a deleted or
+# broken VM gets it woken again (julds-old, coworkers and investor-os were removed on 15 Dec 2026).
+julds        bx_qgcecah7  julds.taildbdfb2.ts.net          yes
+icb          bx_f6weypz2  icb.taildbdfb2.ts.net            yes
+altschool    bx_daewc545  altschool.taildbdfb2.ts.net      yes
+erivault     bx_4yh2ns5a  erivault.taildbdfb2.ts.net       yes

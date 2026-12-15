@@ -77,7 +77,9 @@ utc = datetime.datetime.now(datetime.timezone.utc)
 iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%S")
 since = iso(utc - datetime.timedelta(hours=12))
 runs = one("select count(*) from orchestration_v2_projection_runs where status in ('preparing','starting','running') and requested_at > ?", since) or 0
-last = one("select max(last_connected_at) from auth_sessions where client_device_type <> 'bot' and revoked_at is null")
+# Phones and tablets only: the Mac desktop app reconnects to every linked VM after sleep or a network change,
+# so counting it kept every VM awake whenever the app was open (icb, 15 Dec 2026). Runs still count above.
+last = one("select max(last_connected_at) from auth_sessions where client_device_type in ('mobile','tablet') and revoked_at is null")
 try: seen = int(datetime.datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp())
 except (AttributeError, ValueError): seen = 0
 # Due from 10 minutes ago (T3 has not started it yet) to TTL_MIN minutes from now. Webhook tasks
@@ -107,7 +109,7 @@ else
   elif [ "${due:--}" != - ]; then
     reason="a T3 scheduled task is due in $due min"
   elif [ $(( now - ${seen:-0} )) -lt 600 ]; then
-    reason="a phone or desktop connected to T3 $(( (now - seen) / 60 )) min ago"
+    reason="a phone or tablet connected to T3 $(( (now - seen) / 60 )) min ago"
   fi
 fi
 if [ -z "$reason" ]; then

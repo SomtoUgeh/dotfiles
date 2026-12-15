@@ -18,8 +18,9 @@ machines started from a per-project saved snapshot through `boat-check`.
 `vm-setup` runs `link-agent-config.sh` in its agents stage, and `vm-setup sync` runs it
 again after each boot and every hour, so skills pushed from the Mac reach every VM within an
 hour. It keeps boat's own `boat` and `synced` folders in `~/.claude/skills` and adds one link
-per shared skill. The same stage writes the Executor bridges and registers `executor_v2` and
-`executor_v2_local` for Claude and `executor_v2` for Codex.
+per shared skill. The same stage writes the Executor bridges and gives T3 its MCP gateway with `executor_v2` and
+`executor_v2_local`; T3 hands both to every agent, so no agent config has its own copy
+(the sync removes old Claude and Antigravity entries).
 
 The cloud bridge (`~/.local/bin/executor-v2-mcp`) runs Executor's own CLI, `executor mcp`, signed in
 with the token file from the boat environment, so a new or restored VM needs no browser sign-in.
@@ -138,7 +139,7 @@ the VM stops `TTL_MIN` minutes after its resume, where before it ran on with nob
 
 | File | Runs on | Does |
 | - | - | - |
-| `keep-awake-setup` | project VM (vm-setup's idle stage) and julds (by hand) | `keep-awake-setup <sandbox id> [minutes]` installs `boat-keep-awake`, its timer, `vm-stay`, `/etc/boat-idle.env` and T3's polkit rule. A new config gets 30 minutes; given minutes replace `TTL_MIN`. julds: `keep-awake-setup bx_36hpjvre 90` |
+| `keep-awake-setup` | project VM (vm-setup's idle stage) and julds (by hand) | `keep-awake-setup <sandbox id> [minutes]` installs `boat-keep-awake`, its timer, `vm-stay`, `/etc/boat-idle.env` and T3's polkit rule. A new config gets 30 minutes; given minutes replace `TTL_MIN`. julds: `keep-awake-setup bx_qgcecah7 90` |
 | `boat-keep-awake` | project VM and julds (`/usr/local/sbin`, `boat-keep-awake.timer` every 5 min) | While the VM is busy, runs `boat extend self` to put the deadline `TTL_MIN` minutes from now (30 on every project VM, 90 on julds; the script falls back to 60 when the line is missing). Busy: a hold, the first check after a resume on a new machine, a T3 run that works and started in the last 12 hours, a T3 scheduled task due within `TTL_MIN` minutes, a phone or desktop that connected to T3 in the last 10 minutes, a pts terminal used in the last 30 min, user CPU over 40%. Gives a VM with auto-stop off a deadline. Config `/etc/boat-idle.env` (`ENABLED=0` for always on: the check then turns boat's auto-stop off). When the VM's own boat login gets 401, the calls use the boat-check key (`~/.config/boat-check/key`), and the log says so once (icb, 7 Dec 2026: the deadline never moved and boat stopped the busy VM). Log: `journalctl -t boat-keep-awake`; last busy time and reason in `/var/lib/boat-idle` |
 | `vm-stay` | project VM and julds (`/usr/local/bin`) | `vm-stay 8` keeps it awake 8 hours; `vm-stay 0` clears it. A deadline set by hand with `boat extend` is replaced at the next busy check, so use this |
 | `vm-heal` | project VM (`~/.local/bin`) | Puts the VM back together after a resume: see "Repair after resume" below |
@@ -249,3 +250,15 @@ Mac side (not in this repo, backups `*.bak-20261118` next to them): `vm up all` 
 4 s, retries once when boat marks the resume as error and gives up after 3 minutes; new `vm heal
 <name|all>` and `vm snapshot <name|all>` (saved snapshot `<name>-weekly`, replaced each week).
 `julds-autowake` spaces resumes 4 s apart and runs `vm snapshot all` once a week.
+
+## Mac side (scripts/mac)
+
+The Mac automation lives in `scripts/mac` and is linked into place by `scripts/mac/install.sh`:
+`vm`, `julds-autowake` (LaunchAgent every 20 s), `julds-executor-bridge` (one LaunchAgent per VM),
+`julds-up`/`julds-down`/`julds-tunnel`, `boat-ssh-proxy`, the Executor helpers and `t3-events`.
+`~/.config/boat-vms` links to `scripts/mac/boat-vms`, the one list of live VMs; every script reads
+sandbox ids from it, so a rebuilt VM needs one line changed. Edit these in git, never in `~/.local/bin`:
+install.sh moves hand-edited copies and `*.bak` files to `~/.local/share/mac-bin-archive/<date>/`.
+
+To stop T3 on a VM on purpose (for example `t3 doctor --fix`), first `touch ~/.local/state/t3-hold`:
+keepalive and vm-heal leave T3 stopped for 30 minutes after that.

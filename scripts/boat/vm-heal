@@ -53,6 +53,7 @@ fi
 M=/var/lib/vm-heal-mirror
 if sudo -n test -d $M 2>/dev/null; then
   before=$(ls -A "$D" | wc -l)
+  sudo -n rm -f $M/*.new 2>/dev/null
   sudo -n cp -an $M/. "$D"/ 2>/dev/null && sudo -n chown -R "$(id -u):$(id -g)" "$D" 2>/dev/null
   [ "$(ls -A "$D" | wc -l)" -gt "$before" ] && say "put back missing files in $D from $M"
 fi
@@ -227,6 +228,8 @@ fi
 [ "$(hostname)" = "$P" ] || { $S hostnamectl set-hostname "$P" && say "hostname set back to $P"; }
 
 # 4. User services: T3 and the hourly agent-config sync.
+# A deliberate stop (t3 doctor --fix, upgrades): touch ~/.local/state/t3-hold; it lapses after 30 minutes.
+[ -n "$(find "$HOME/.local/state/t3-hold" -mmin -30 2>/dev/null)" ] ||
 systemctl --user is-active --quiet t3code.service || { systemctl --user daemon-reload; systemctl --user start t3code.service && say "started t3code"; }
 if [ -e "$HOME/.config/systemd/user/vm-setup-sync.timer" ] && ! systemctl --user is-active --quiet vm-setup-sync.timer; then
   systemctl --user daemon-reload; systemctl --user start vm-setup-sync.timer && say "started vm-setup-sync.timer"
@@ -276,7 +279,9 @@ if [ $home_ok = 1 ] && { [ ! -s "$D/home.tgz" ] || [ -n "$(find "$D/home.tgz" -m
 fi
 # Mirror this folder outside /home (root only), so one lost folder does not lose both copies.
 if [ -s "$D/conf" ] && self_ok && { ! $S test -d $M || [ -n "$(find "$D" -newer "$D/.mirrored" -type f 2>/dev/null | head -1)" ] || [ ! -e "$D/.mirrored" ]; }; then
-  $S mkdir -p -m 700 $M && $S cp -a "$D"/. $M/ && touch "$D/.mirrored"
+  # rsync --delete: a temp file (*.new) copied mid-write was restored forever by the fill step above.
+  rm -f "$D"/*.new 2>/dev/null
+  $S mkdir -p -m 700 $M && $S rsync -a --delete --exclude '*.new' "$D"/ $M/ && touch "$D/.mirrored"
 fi
 
 # 8. Repos: a restore once left repos with no .git/HEAD (21 Nov 2026). Rebuilding needs GitHub,

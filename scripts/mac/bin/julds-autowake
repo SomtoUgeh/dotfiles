@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Wake the boat dev VMs when T3 Code is the frontmost app. Run every 20 s by
+# ~/Library/LaunchAgents/com.julds.autowake.plist (label kept from the julds-only version; backup
+# julds-autowake.bak-20261114). VM list: ~/.config/boat-vms. Log: ~/Library/Logs/julds-autowake.log
+# - T3 in front: resume every VM that stopped in the last RECENT_H (24) hours (2-minute cooldown each);
+#   one notification when they can be reached. A VM that stopped longer ago stays asleep, so an unused
+#   project costs nothing: wake it with `vm up <name>` or wake.julds.com/?vm=<name> (25 Nov 2026; before,
+#   every stopped VM was resumed, 54 to 118 resumes a day, each one at least an hour of machine time).
+# - Once an hour: resume any VM stopped for 10+ days, so boat's 14-day disk retention never runs out.
+#   It goes back to sleep by itself after its idle window.
+# 26 Nov 2026: wake once per session. Before, a VM that idle-stop put to sleep while T3 stayed open was woken
+#   again within a minute, so the four project VMs looped (45 idle min, stop, wake): 73 wakes a day.
+#   Now T3 in front wakes VMs only at the start of a session: T3 comes to the front after SESSION_GAP_MIN (60)
+#   minutes away, and wake sweeps run only in the first SESSION_WINDOW_S (300) seconds of it. A VM that goes to
+#   sleep during a session stays asleep until you wake it (wake.julds.com/?vm=<name> or `vm up <name>`).
+#   Backup: .bak-20261126-session.
+# 25 Nov 2026: the hourly check logs and notifies when `boat list` answers without our VMs. A Google
+#   sign-in had put this Mac in an empty boat account, and from 23 Nov no VM was woken, with no error.
+#   Backup: .bak-20261125.
+# 18 Nov 2026: a VM that is running but not answering 60 s after a resume gets `vm-heal` over boat ssh
+#   (boat restores the disk after systemd has started, so Tailscale and our timers can stay down);
+#   resumes are spaced 4 s apart (boat refused a five-at-once restore with "reduce your request rate");
+#   once a week `vm snapshot all` saves <name>-weekly for each project VM. Backup: .bak-20261118.
+# 17 Nov 2026: boat list now defaults to running only; use --all so stopped VMs are seen.
+# 27 Oct 2026: lsappinfo prints the name quoted plus extra lines; take the first quoted string.
+export BOAT_NO_UPDATE=1; B="$HOME/.ascii/bin/boat"; LIST="$HOME/.config/boat-vms"
+LOG="$HOME/Library/Logs/julds-autowake.log"; ST="$HOME/Library/Caches/julds-autowake"; mkdir -p "$ST"
+RECENT_H=${RECENT_H:-24}   # T3 in front wakes a VM only when it stopped less than this many hours ago
+SESSION_GAP_MIN=${SESSION_GAP_MIN:-60}; SESSION_WINDOW_S=${SESSION_WINDOW_S:-300}   # see the 26 Nov note above
+now=$(date +%s); log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+note() { /usr/bin/osascript -e "display notification \"$2\" with title \"$1\"" >/dev/null 2>&1; }
+vms() { grep -vE '^\s*(#|$)' "$LIST"; }
+t3ok() { [ "$(/usr/bin/curl -s -m 5 -o /dev/null -w '%{http_code}' "https://$1/.well-known/t3/environment")" = 200 ]; }
+
+# Report VMs that were woken and can now be reached.
+ready=""; late=""
+for p in "$ST"/pending.*; do [ -e "$p" ] || continue
+  n=${p##*/pending.}; host=$(vms | awk -v n="$n" '$1==n{print $3}'); started=$(cat "$p")
+  if t3ok "$host"; then rm -f "$p" "$ST/healed.$n"; ready="$ready $n"; log "$n ready after $(( now - started ))s"
+  elif [ $(( now - started )) -ge 60 ] && [ ! -e "$ST/healed.$n" ]; then
+    touch "$ST/healed.$n"; id=$(vms | awk -v n="$n" '$1==n{print $2}')
+    log "$n up 60 s but T3 not answering; running vm-heal"
+    # boat exec, not ssh: ssh fails when a bad restore loses /etc/passwd (investor-os, 18 Nov 2026).
+    "$B" exec "$id" -- bash -lc '.local/bin/vm-heal; tail -3 .local/state/vm-heal.log 2>/dev/null' </dev/null >> "$LOG" 2>&1 &
+    hp=$!; ( sleep 150; kill $hp 2>/dev/null ) >/dev/null 2>&1 & wait $hp 2>/dev/null || rm -f "$ST/healed.$n"   # failed (still starting): try again next run
+  elif [ $(( now - started )) -gt 600 ]; then rm -f "$p" "$ST/healed.$n"; late="$late $n"; log "$n not reachable 10 min after resume"; fi
+done
+[ -n "$ready" ] && note "T3 can connect now" "Ready:$ready"
+[ -n "$late" ] && note "VM wake problem" "Still not reachable after 10 min:$late (run: vm log <name>)"
+
+wake() { # name id reason
+  [ $(( now - $(cat "$ST/last.$1" 2>/dev/null || echo 0) )) -lt 120 ] && return 1
+  echo "$now" > "$ST/last.$1"; log "$1 stopped, resuming ($3)"
+  "$B" resume "$2" --no-wait </dev/null >> "$LOG" 2>&1 && echo "$now" > "$ST/pending.$1"
+  sleep 4   # space resumes out: boat throttles restores ("Please reduce your request rate")
+}
+
+# Once a week: a named copy of each project VM (vm snapshot all -> <name>-weekly, replaced weekly).
+if [ $(( now - $(cat "$ST/weekly-snapshot" 2>/dev/null || echo 0) )) -ge 604800 ]; then
+  echo "$now" > "$ST/weekly-snapshot"; log "weekly snapshots:"; "$HOME/.local/bin/vm" snapshot all >> "$LOG" 2>&1
+fi
+
+# Once an hour: keep long-stopped disks inside boat's 14-day retention.
+if [ $(( now - $(cat "$ST/retention" 2>/dev/null || echo 0) )) -ge 3600 ]; then
+  echo "$now" > "$ST/retention"
+  all=$("$B" list --all --json </dev/null 2>/dev/null)
+  # boat answered but our first VM is not in the list: this Mac is signed out or in another boat account.
+  if [ -n "$all" ] && ! echo "$all" | grep -qF "\"$(vms | awk 'NR==1{print $2}')\""; then
+    log "boat list does not show our VMs, so nothing can be woken (run: boat login): ${all:0:160}"
+    note "VM wake is off" "boat on this Mac cannot see the VMs. Run: boat login"
+  fi
+  echo "$all" | /usr/bin/python3 -c '
+import json,sys,datetime
+d=json.load(sys.stdin); now=datetime.datetime.now(datetime.timezone.utc)
+for s in d.get("sandboxes",[]):
+    if s.get("state")=="stopped" and s.get("stoppedAt"):
+        age=(now-datetime.datetime.fromisoformat(s["stoppedAt"].replace("Z","+00:00"))).days
+        if age>=10: print(s["id"], age)' 2>/dev/null | while read -r id age; do
+      n=$(vms | awk -v i="$id" '$2==i{print $1}'); [ -n "$n" ] && wake "$n" "$id" "stopped $age days, refreshing before the 14-day limit"; done
+fi
+
+front=$(/usr/bin/lsappinfo info -only name "$(/usr/bin/lsappinfo front)" 2>/dev/null | grep -o '"[^"]*"' | head -1 | tr -d '"')
+case "$front" in "T3 Code"*) ;; *) exit 0;; esac
+# Session: T3 back in front after SESSION_GAP_MIN minutes away starts one; wake sweeps only early in it.
+last_seen=$(cat "$ST/front-seen" 2>/dev/null || echo 0); echo "$now" > "$ST/front-seen"
+if [ $(( now - last_seen )) -ge $(( SESSION_GAP_MIN * 60 )) ]; then
+  echo "$now" > "$ST/session-start"; log "T3 session started (away $(( (now - last_seen) / 60 )) min)"
+fi
+[ $(( now - $(cat "$ST/session-start" 2>/dev/null || echo 0) )) -le "$SESSION_WINDOW_S" ] || exit 0
+[ $(( now - $(cat "$ST/front-check" 2>/dev/null || echo 0) )) -lt 60 ] && exit 0   # one state sweep a minute while T3 stays in front
+echo "$now" > "$ST/front-check"
+woke=""
+# id, state, whole hours since the stop (0 when boat gives no stop time, so that VM still wakes).
+states=$("$B" list --all --json </dev/null 2>/dev/null | /usr/bin/python3 -c '
+import json,sys,datetime
+now=datetime.datetime.now(datetime.timezone.utc)
+for s in json.load(sys.stdin).get("sandboxes",[]):
+    try: age=int((now-datetime.datetime.fromisoformat(s["stoppedAt"].replace("Z","+00:00"))).total_seconds()//3600)
+    except (KeyError,AttributeError,ValueError,TypeError): age=0
+    print(s["id"],s["state"],age)' 2>/dev/null)
+while read -r n id host idle; do
+  read -r st age < <(echo "$states" | awk -v i="$id" '$1==i{print $2, $3}')
+  [ "$st" = stopped ] && [ "${age:-0}" -lt "$RECENT_H" ] && wake "$n" "$id" "T3 Code in front, stopped ${age:-0} h ago" && woke="$woke $n"
+done < <(vms)
+[ -n "$woke" ] && note "Waking VMs" "Starting:$woke. I will tell you when T3 can connect."
+exit 0

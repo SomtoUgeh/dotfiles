@@ -67,7 +67,7 @@ say "create the sandbox"
 # Auto-stop off for the setup; boat-keep-awake gives the VM its deadline at its first check.
 ID=$("$BOAT" new --environment "$BOAT_ENV" --type "$TYPE" --name "$NAME-dev" --no-auto-stop ${FROM:+--from "$FROM"} --json |
   python3 -c 'import json,sys
-t=sys.stdin.read(); i=t.find("{"); d=json.loads(t[i:])
+t=sys.stdin.read(); i=t.find("{"); d=json.JSONDecoder().raw_decode(t[i:])[0]
 print(d.get("id") or d.get("sandbox",{}).get("id"))')
 fi
 echo "sandbox $ID (if this run stops, carry on with: vm-new $P${NAME_ARG:+ --name $NAME} --resume $ID)"
@@ -78,7 +78,7 @@ for _ in $(seq 1 60); do "$BOAT" exec "$ID" -- true >/dev/null 2>&1 && break; sl
 for _ in $(seq 1 36); do vm true >/dev/null 2>&1 && break; sleep 10; done
 
 say "copy dotfiles (vm-setup turns it into a git clone once GitHub knows the VM's key)"
-"$BOAT" push "$ID" "$DOTFILES" --to /home/user/code/personal/dotfiles >/dev/null
+COPYFILE_DISABLE=1 "$BOAT" push "$ID" "$DOTFILES" --to /home/user/code/personal/dotfiles >/dev/null
 
 RUN="BOAT_ID=$ID VM_NAME=$NAME T3CODE_VERSION=$T3V bash ~/code/personal/dotfiles/scripts/boat/vm-setup $P"
 say "vm-setup: base, Tailscale install, T3, keepalive, git key"
@@ -89,8 +89,19 @@ vm "cat ~/.ssh/id_ed25519_$NAME.pub" | ssh julds "f=\$(mktemp); cat > \$f
 add() { out=\$(gh ssh-key add \$f --title 'boat $NAME-dev ($ID)' --type \$1 2>&1) && return 0
   case \$out in *already*) echo \"\$1 key already on GitHub\"; return 0 ;; esac
   echo \"gh ssh-key add --type \$1: \$out\" >&2; return 1; }
-add authentication && add signing; rc=\$?; rm -f \$f; exit \$rc" ||
-  { echo "vm-new: could not add the VM's key to GitHub (see above). Fix it, then: vm-new $P${NAME_ARG:+ --name $NAME} --resume $ID" >&2; exit 1; }
+add authentication && add signing; rc=\$?; rm -f \$f; exit \$rc" || {
+  # julds is the usual path; when julds itself is down (or is the VM being rebuilt), use the Mac's gh,
+  # and when that lacks the admin:public_key scope, print the key and wait for it to be added by hand.
+  KEYF=$(mktemp); vm "cat ~/.ssh/id_ed25519_$NAME.pub" >"$KEYF"
+  if ! { gh ssh-key add "$KEYF" --title "boat $NAME-dev ($ID)" --type authentication &&
+         gh ssh-key add "$KEYF" --title "boat $NAME-dev ($ID)" --type signing; } 2>/dev/null; then
+    echo "Add this key on https://github.com/settings/ssh/new twice (Authentication key, then Signing key), title 'boat $NAME-dev ($ID)':"
+    cat "$KEYF"; cp "$KEYF" "/tmp/vm-new-$NAME.pub"
+    for _ in $(seq 1 90); do
+      vm "(ssh -F /dev/null -i ~/.ssh/id_ed25519_$NAME -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -T git@github.com 2>&1 || true) | grep -q 'successfully authenticated'" && break; sleep 10
+    done
+  fi
+  rm -f "$KEYF"; }
 for _ in $(seq 1 12); do
   vm "(ssh -F /dev/null -i ~/.ssh/id_ed25519_$NAME -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -T git@github.com 2>&1 || true) | grep -q 'successfully authenticated'" && break; sleep 5
 done || true
@@ -152,7 +163,10 @@ ssh-keygen -R "$NAME.$TAILNET" >/dev/null 2>&1 || true
 ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$NAME" true || later "ssh $NAME does not work yet: check Tailscale on the Mac"
 grep -q "^${NAME}[[:space:]]" "$HOME/.config/boat-vms" || printf '%-12s %-12s %-36s yes\n' "$NAME" "$ID" "$NAME.$TAILNET" >>"$HOME/.config/boat-vms"
 PL=$HOME/Library/LaunchAgents/com.julds.boat-executor-bridge.$NAME.plist
-if [ ! -f "$PL" ]; then
+# julds has its own bridge (com.julds.boat-executor-bridge, with the SSH tunnel); it reads the id from boat-vms.
+if [ "$NAME" = julds ]; then
+  launchctl kickstart -k "gui/$(id -u)/com.julds.boat-executor-bridge" 2>/dev/null || later "Restart the julds Executor bridge: launchctl kickstart -k gui/\$(id -u)/com.julds.boat-executor-bridge"
+elif [ ! -f "$PL" ]; then
   cat >"$PL" <<X
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -171,7 +185,7 @@ if [ ! -f "$PL" ]; then
 </plist>
 X
 fi
-launchctl bootstrap "gui/$(id -u)" "$PL" 2>/dev/null || later "Start the Mac Executor bridge: launchctl bootstrap gui/\$(id -u) $PL"
+[ "$NAME" = julds ] || launchctl bootstrap "gui/$(id -u)" "$PL" 2>/dev/null || later "Start the Mac Executor bridge: launchctl bootstrap gui/\$(id -u) $PL"
 
 say "T3: link the VM from the Mac and from julds (full access, 30 days)"
 code() { vm "t3 pair --tailscale --ttl 1h 2>/dev/null" | sed -n 's/^Token: *//p' | head -1; }
