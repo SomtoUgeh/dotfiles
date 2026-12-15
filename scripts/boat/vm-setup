@@ -245,6 +245,22 @@ p = sys.argv[1]; d = json.load(open(p))
 if d.get("linkedEnvironmentsEnabled") is True: sys.exit(1)
 d["linkedEnvironmentsEnabled"] = True; json.dump(d, open(p, "w"), indent=2)
 PY
+  # T3's own Cleanup (Settings > Storage) clears old worktrees, browser artifacts and logs, so they never
+  # pile up in boat saves (old julds, 15 Dec 2026: 15 GB of stale worktrees). Set only when unset, so a
+  # change made in T3 stays. T3 reads its settings file again by itself, so this needs no restart.
+  python3 - "$HOME/.t3/userdata/settings.json" <<'PY' || true
+import json, os, sys, tempfile
+p = sys.argv[1]; d = json.load(open(p))
+want = {"worktreeAfterDays": 7, "worktreeSettledAfterDays": 7, "worktreeOnMerge": True,
+        "worktreeOnDelete": True, "browserArtifactsAfterDays": 7, "logsAfterDays": 7}
+sc = d.get("storageCleanup") if isinstance(d.get("storageCleanup"), dict) else {}
+if any(sc.get(k) not in (None, False) for k in want): sys.exit(0)
+d["storageCleanup"] = {**sc, **want}
+with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(p), delete=False, encoding="utf-8") as tmp:
+    json.dump(d, tmp, indent=2); tmp.write("\n")
+os.replace(tmp.name, p)
+print("== T3: storage cleanup on (worktrees, browser artifacts and logs after 7 days)")
+PY
   systemctl --user daemon-reload
   # Restart only when something changed or T3 is down: a restart stops running agent turns.
   if [ $changed = 1 ] || ! systemctl --user is-active --quiet t3code.service; then
@@ -343,7 +359,7 @@ put_boatignore() {
 /.zcompdump*
 IGN
     for p in /code /.t3/worktrees; do
-      for d in node_modules dist .next .turbo .wrangler .output .svelte-kit .nuxt .vite coverage playwright-report test-results .venv __pycache__ .gradle app/build android/build target; do
+      for d in node_modules dist .next .turbo .wrangler .output .svelte-kit .nuxt .vite coverage playwright-report test-results blob-report e2e/artifacts .venv __pycache__ .gradle app/build android/build target; do
         echo "$p/**/$d/"
       done
     done
