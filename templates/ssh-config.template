@@ -35,13 +35,6 @@ Host julds altschool icb investor-os coworkers erivault
 # Fallback when a VM's Tailscale is broken after a boat restore: boat's own SSH endpoint,
 # looked up on each connect (it changes on every resume). Needs scripts/boat/boat-ssh-proxy
 # in ~/.local/bin. Example: ssh coworkers-boat
-Host coworkers-boat
-    ProxyCommand ~/.local/bin/boat-ssh-proxy bx_9kqsfscv
-    HostKeyAlias boat-coworkers
-    User user
-    IdentityFile ~/.ssh/somto_auth_ed25519.pub
-    IdentitiesOnly yes
-
 Host erivault-boat
     ProxyCommand ~/.local/bin/boat-ssh-proxy bx_4yh2ns5a
     HostKeyAlias boat-erivault
