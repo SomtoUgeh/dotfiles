@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Boat dev VMs from the Mac. List in ~/.config/boat-vms.
+#   vm                        status of every VM (state, T3 reachable, why it is awake)
+#   vm up <name|all>          resume and wait until T3 answers (repairs the VM if it does not)
+#   vm heal <name|all>        run vm-heal on the VM (Tailscale, timers, T3 after a bad resume)
+#   vm snapshot <name|all>    save a named copy <name>-weekly (replaces last week's)
+#   vm stay <name> [hours]    keep it awake (default 4 h, 0 clears)
+#   vm sleep <name>           stop it now (the disk is kept)
+#   vm log <name>             the idle-stop and vm-heal logs on that VM
+# 18 Nov 2026: `up all` resumes one VM every 4 s (five at once got boat's "Please reduce your
+# request rate" restore error), heals a VM that is up but not answering after 45 s, retries a
+# resume that boat marks as error, and gives up after 3 minutes. Backup: vm.bak-20261118.
+export BOAT_NO_UPDATE=1; B="$HOME/.ascii/bin/boat"; LIST="$HOME/.config/boat-vms"
+vms() { grep -vE '^\s*(#|$)' "$LIST"; }
+projects() { vms | awk '$4=="yes" && $1!="julds"{print $1}'; }   # the project VMs. julds also sleeps now, but the wake Worker saves its weekly copy
+row() { vms | awk -v n="$1" '$1==n'; }
+# macOS has no `timeout`: run "$@" for at most $1 seconds.
+to() { local t=$1; shift; "$@" & local p=$!; ( sleep "$t"; kill "$p" 2>/dev/null ) >/dev/null 2>&1 </dev/null & local k=$!; disown "$k" 2>/dev/null; wait "$p"; local r=$?; pkill -P "$k" sleep 2>/dev/null; kill "$k" 2>/dev/null; return $r; }
+info() { to 20 "$B" info "$1" --json </dev/null 2>/dev/null; }
+field() { /usr/bin/python3 -c "import json,sys
+try: print(json.load(sys.stdin)['sandbox'].get('$1') or '')
+except Exception: print('')"; }
+state() { info "$1" | field state; }
+t3ok() { [ "$(/usr/bin/curl -s -m 5 -o /dev/null -w '%{http_code}' "https://$1/.well-known/t3/environment")" = 200 ]; }
+# boat exec, not boat ssh: ssh fails when a bad restore loses /etc/passwd (investor-os, 18 Nov 2026).
+bx() { to "$1" "$B" exec "$2" -- bash -lc "$3" </dev/null 2>/dev/null | /usr/bin/python3 -c 'import json,sys
+try: d=json.load(sys.stdin); print((d.get("stdout") or "") + (d.get("stderr") or ""), end="")
+except Exception: pass'; }
+heal() { bx 150 "$1" '.local/bin/vm-heal; tail -3 .local/state/vm-heal.log 2>/dev/null' | tail -3 | sed 's/^/    /'; }
+resume() {
+  local s; s=$(state "$2")
+  case "$s" in stopped|stopping|error) echo "$1: resuming${s:+ (was $s)}"; to 30 "$B" resume "$2" --no-wait </dev/null >/dev/null 2>&1;; esac
+}
+wait_one() {
+  read -r n id host _ <<<"$(row "$1")"; local t0=$SECONDS healed=0 retried=0 s
+  while [ $(( SECONDS - t0 )) -lt 180 ]; do
+    t3ok "$host" && { echo "$n: ready (T3 answers, $(( SECONDS - t0 ))s)"; return 0; }
+    s=$(state "$id")
+    if [ "$s" = error ] && [ $retried = 0 ]; then
+      echo "$n: boat says: $(info "$id" | field error). Retrying once."; retried=1; sleep 10; resume "$n" "$id"
+    elif [ "$s" = idle ] && [ $healed = 0 ] && [ $(( SECONDS - t0 )) -ge 45 ]; then
+      echo "$n: running but T3 does not answer; repairing"; healed=1; heal "$id"
+    fi
+    sleep 5
+  done
+  echo "$n: still not answering after 3 min (boat state: $(state "$id")). Try: vm heal $n, vm log $n"; return 1
+}
+up() {
+  local names; [ "$1" = all ] && names=$(vms | awk '{print $1}') || { row "$1" | grep -q . || { echo "unknown VM: $1"; return 1; }; names=$1; }
+  local first=1; for n in $names; do read -r _ id _ <<<"$(row "$n")"
+    [ "$(state "$id")" = idle ] && continue
+    [ $first = 1 ] || sleep 4; first=0; resume "$n" "$id"; done
+  for n in $names; do wait_one "$n" & done; wait
+}
+case "${1:-status}" in
+  status)
+    printf '%-12s %-9s %-6s %s\n' VM STATE T3 NOTE
+    vms | while read -r n id host idle; do s=$(state "$id"); t=-; note=""
+      if [ "$s" != stopped ]; then t3ok "$host" && t=ok || t=no
+        [ "$idle" = yes ] && note=$(bx 25 "$id" 'echo "awake: $(sudo -n cat /var/lib/boat-idle/last-reason 2>/dev/null)"' | tail -1)
+        [ "$idle" = no ] && note="always on"
+        [ "$s" = error ] && note="boat: $(info "$id" | field error)"; fi
+      printf '%-12s %-9s %-6s %s\n' "$n" "$s" "$t" "$note"; done ;;
+  up) up "${2:?vm up <name|all>}" ;;
+  heal) for n in $([ "${2:?vm heal <name|all>}" = all ] && projects || echo "$2"); do read -r _ id _ <<<"$(row "$n")"
+          [ "$(state "$id")" = idle ] || { echo "$n: not running, skipped"; continue; }; echo "$n:"; heal "$id"; done ;;
+  snapshot) for n in $([ "${2:?vm snapshot <name|all>}" = all ] && projects || echo "$2"); do read -r _ id _ <<<"$(row "$n")"
+          to 30 "$B" snapshot "$id" "$n-weekly" </dev/null >/dev/null 2>&1; r=$?
+          # A large disk takes minutes; boat keeps saving after the CLI stops waiting (killed = 143).
+          case $r in 0) echo "$n: saved as $n-weekly";; 143) echo "$n: saving as $n-weekly (boat finishes it in the background)";; *) echo "$n: snapshot failed ($r)";; esac
+          sleep 4; done ;;
+  stay) read -r n id _ <<<"$(row "${2:?vm stay <name> [hours]}")"; up "$n" >/dev/null; bx 30 "$id" "vm-stay ${3:-4}" | tail -1 ;;
+  sleep) read -r n id _ <<<"$(row "${2:?vm sleep <name>}")"; to 30 "$B" stop "$id" </dev/null >/dev/null 2>&1 && echo "$n: stopping (disk kept)" ;;
+  log) read -r n id _ <<<"$(row "${2:?vm log <name>}")"; bx 40 "$id" 'sudo -n journalctl -t boat-idle --no-pager -n 15 -o short-iso; echo "last reason: $(sudo -n cat /var/lib/boat-idle/last-reason 2>/dev/null)"; echo "-- vm-heal"; tail -8 .local/state/vm-heal.log 2>/dev/null'  ;;
+  *) sed -n '2,10p' "$0" ;;
+esac

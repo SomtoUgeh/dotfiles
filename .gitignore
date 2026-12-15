@@ -12,3 +12,6 @@ __pycache__/
 agents/skills/synced/
 agents/skills/.trash/
 agents/skills/boat/
+services/julds-wake/.wrangler/
+*.bak
+*.bak-*

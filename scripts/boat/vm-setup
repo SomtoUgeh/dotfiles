@@ -448,6 +448,21 @@ clean_vm_bloat() {
   fi
 }
 
+# Old copies that setup steps and hand fixes leave behind: *.bak and *.backup.* files older than 7 days,
+# git autostashes from stage_dotfiles older than 7 days, and macOS ._ files from a boat push of the Mac folder.
+clean_leftovers() {
+  find "$HOME" "$HOME/.local/bin" "$HOME/.codex" "$HOME/.config" -maxdepth 1 -type f \
+    \( -name '*.bak' -o -name '*.bak-*' -o -name '*.bak.*' -o -name '*.backup.*' \) -mtime +7 -delete 2>/dev/null || true
+  [ -d "$D" ] && find "$D" -name '._*' -type f -delete 2>/dev/null
+  if [ -d "$D/.git" ]; then
+    local cutoff; cutoff=$(( $(date +%s) - 7 * 86400 ))
+    while read -r ref ts; do
+      [ "$ts" -lt "$cutoff" ] && git -C "$D" stash drop -q "$ref" 2>/dev/null
+    done < <(git -C "$D" stash list --format='%gd %ct' 2>/dev/null | sort -r)
+  fi
+  return 0
+}
+
 stage_keepalive() {
   say "keepalive timer (Tailscale and T3 back up after a resume)"
   local changed=0
@@ -460,6 +475,8 @@ stage_keepalive() {
 systemctl is-active --quiet tailscaled || systemctl start tailscaled
 U="runuser -u user -- env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user"
 [ -f /home/user/.config/systemd/user/t3code.service ] || exit 0
+# A deliberate stop (t3 doctor --fix, upgrades): touch ~/.local/state/t3-hold; it lapses after 30 minutes.
+[ -n "\$(find /home/user/.local/state/t3-hold -mmin -30 2>/dev/null)" ] && exit 0
 if ! \$U is-active --quiet t3code.service; then
   \$U daemon-reload
   \$U start t3code.service
@@ -554,6 +571,8 @@ stage_dotfiles() {
     git clone -q git@github.com:SomtoUgeh/dotfiles.git "$D"
   fi
   ln -sfn "$D/scripts/boat/vm-setup" "$HOME/.local/bin/vm-setup"
+  # The plain copy vm-new pushed is not needed once the clone works.
+  [ -d "$D/.git" ] && rm -rf "$D".pushed.* 2>/dev/null || true
 }
 
 stage_shell() {
@@ -595,25 +614,31 @@ put_t3_executor() {
   local f="$HOME/.t3/userdata/settings.json" busy=0
   [ -f "$f" ] || return 0
   [ -n "$(find "$HOME/.t3/userdata/logs/provider" -name 'events.*.log' -mmin -5 2>/dev/null | head -1)" ] && busy=1
-  python3 - "$f" "$HOME/.local/bin/executor-v2-mcp" "$busy" <<'PY' || warn "T3: could not write the executor_v2 entry"
+  python3 - "$f" "$HOME/.local/bin/executor-v2-mcp" "$HOME/.local/bin/executor-v2-mac-mcp" "$busy" <<'PY' || warn "T3: could not write the executor entries"
 import json, os, sys, tempfile
-path, cmd, busy = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+path, cmd, mac_cmd, busy = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
 data = json.load(open(path))
 servers = data.setdefault("mcpServers", {})
-prior = servers.get("executor_v2")
-want = {"type": "stdio", "command": cmd, "args": [], "env": []}
-if isinstance(prior, dict) and prior.get("transport") == want:
+wants = {"executor_v2": {"type": "stdio", "command": cmd, "args": [], "env": []},
+         "executor_v2_local": {"type": "stdio", "command": mac_cmd, "args": [], "env": []}}
+changes = [n for n, w in wants.items() if not (isinstance(servers.get(n), dict) and servers[n].get("transport") == w)]
+gateway_off = data.get("mcpGatewayEnabled") is not True
+if not changes and not gateway_off:
     sys.exit(0)
-if prior is not None and busy:
-    print("== T3: executor_v2 entry not swapped yet (agents are working); the next sync tries again")
+if busy and (gateway_off or any(servers.get(n) is not None for n in changes)):
+    print("== T3: executor entries not changed yet (agents are working); the next sync tries again")
     sys.exit(0)
-enabled = prior.get("enabled", True) if isinstance(prior, dict) else True
-servers["executor_v2"] = {"enabled": enabled, "transport": want}
+# The gateway shares these servers with Claude, Codex, OpenCode and Antigravity (T3 docs), so no agent needs its own entry.
+data["mcpGatewayEnabled"] = True
+for n in changes:
+    prior = servers.get(n)
+    enabled = prior.get("enabled", True) if isinstance(prior, dict) else True
+    servers[n] = {"enabled": enabled, "transport": wants[n]}
 with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(path), delete=False, encoding="utf-8") as tmp:
     json.dump(data, tmp, indent=2)
     tmp.write("\n")
 os.replace(tmp.name, path)
-print("== T3: executor_v2 is the command entry")
+print("== T3: gateway on, executor_v2 and executor_v2_local are command entries")
 PY
 }
 t3_executor_ok() { python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))["mcpServers"]["executor_v2"]["transport"]["type"]=="stdio" else 1)' "$HOME/.t3/userdata/settings.json" 2>/dev/null; }
@@ -659,10 +684,12 @@ T=$(cat "$HOME/.config/executor-v2/mac.token")
 exec "$(command -v node || echo /usr/local/bin/node)" "$HOME/.local/lib/node_modules/mcp-remote/dist/proxy.js" http://127.0.0.1:4312/mcp --transport http-only --allow-http --header "Authorization: Bearer $T"
 W
     chmod 755 "$HOME/.local/bin/executor-v2-mcp" "$HOME/.local/bin/executor-v2-mac-mcp"
-    claude mcp get executor_v2 >/dev/null 2>&1 || claude mcp add --scope user executor_v2 "$HOME/.local/bin/executor-v2-mcp" >/dev/null 2>&1 ||
-      todo "Executor: claude mcp add executor_v2 failed (is Claude installed?); run vm-setup $P agents again"
-    claude mcp get executor_v2_local >/dev/null 2>&1 || claude mcp add --scope user executor_v2_local "$HOME/.local/bin/executor-v2-mac-mcp" >/dev/null 2>&1 ||
-      todo "Executor: claude mcp add executor_v2_local failed; run vm-setup $P agents again"
+    # One writer: T3's MCP gateway (Settings > Tools, written by put_t3_executor) hands executor_v2 and
+    # executor_v2_local to every agent T3 runs. Entries in each agent's own config were a second copy that
+    # this hourly sync kept putting back (Codex url clash 13-14 Dec 2026), so old ones are removed here.
+    for n in executor_v2 executor_v2_local; do
+      claude mcp get "$n" >/dev/null 2>&1 && claude mcp remove -s user "$n" >/dev/null 2>&1 && say "Claude: removed its own $n entry (T3 gateway has it)"
+    done
     # No Codex executor_v2 entry: T3 hands Codex its own stdio executor_v2, and a second entry with a
     # url under the same name makes Codex fail ("url is not supported for stdio"). Strip any old one.
     python3 "$D/scripts/boat/strip-codex-executor-url.py" || true
@@ -696,11 +723,12 @@ for d in dirs:
     if not isinstance(servers, dict):
         raise ValueError(f"Expected mcpServers object in {path}")
     desired = {"boat-docs": {"url": "https://docs.boat.dev/mcp"}}
-    if os.access(cloud_cmd, os.X_OK):
-        desired["executor_v2"] = {"command": cloud_cmd, "args": []}
-    if os.access(mac_cmd, os.X_OK):
-        desired["executor_v2_local"] = {"command": mac_cmd, "args": []}
     changed = False
+    # Executor reaches Antigravity through T3's gateway; a copy here was a second, competing entry.
+    for name in ("executor_v2", "executor_v2_local"):
+        if name in servers:
+            del servers[name]
+            changed = True
     for name, entry in desired.items():
         prior = servers.get(name)
         merged = dict(entry)
@@ -797,9 +825,10 @@ stage_timer() {
   printf '[Unit]\nDescription=Pull dotfiles and refresh the shared VM setup (vm-setup sync)\n[Service]\nType=oneshot\nExecStart=%%h/.local/bin/vm-setup %s sync\n' "$P" | put "$u/vm-setup-sync.service" && changed=1
   printf '[Unit]\nDescription=vm-setup sync after boot and every hour\n[Timer]\nOnBootSec=3min\nOnUnitActiveSec=1h\n[Install]\nWantedBy=timers.target\n' | put "$u/vm-setup-sync.timer" && changed=1
   # The older agent-config-sync timer did a part of this; vm-setup sync replaces it.
-  if [ -f "$u/agent-config-sync.timer" ]; then
+  if [ -f "$u/agent-config-sync.timer" ] || systemctl --user list-timers --all 2>/dev/null | grep -q agent-config-sync; then
     systemctl --user disable --now agent-config-sync.timer >/dev/null 2>&1 || true
     rm -f "$u/agent-config-sync.timer" "$u/agent-config-sync.service" "$HOME/.local/bin/link-agent-config"
+    systemctl --user reset-failed agent-config-sync.timer agent-config-sync.service >/dev/null 2>&1 || true
     changed=1
   fi
   [ $changed = 1 ] && systemctl --user daemon-reload
@@ -851,6 +880,7 @@ case "${1:-all}" in
         put_boatignore
         clean_docker_volumes
         clean_vm_bloat
+        clean_leftovers
         # vm-heal first: the old copy would look for the units that the idle stage removes.
         cmp -s "$BOAT_DIR/vm-heal" "$HOME/.local/bin/vm-heal" || install -m 755 "$BOAT_DIR/vm-heal" "$HOME/.local/bin/vm-heal"
         # Last, and cheap when nothing changed: a stopped VM gets a changed keep-awake after its next resume.

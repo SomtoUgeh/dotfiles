@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Resume the julds boat VM (if stopped) and wait until T3 answers over Tailscale.
+# T3 Connect was turned off on julds on 11 Nov 2026; T3 reaches it at https://julds.taildbdfb2.ts.net.
+set -euo pipefail
+export BOAT_NO_UPDATE=1; B="$HOME/.ascii/bin/boat"; ID=$(awk '$1=="julds"{print $2}' "$HOME/.config/boat-vms")
+state=$("$B" info "$ID" --json | /usr/bin/python3 -c 'import json,sys;print(json.load(sys.stdin)["sandbox"]["state"])')
+if [ "$state" = "stopped" ]; then echo "Resuming julds..."; "$B" resume "$ID" --json >/dev/null; else echo "julds is $state"; fi
+# T3's self-update can leave ~/.local/bin/t3 pointing at a removed runtime; repoint it to the active one.
+relink='v=$(python3 -c "import json;print(json.load(open(\"$HOME/.t3/runtime/service-state.json\"))[\"activeVersion\"])") && t="$HOME/.t3/runtime/versions/$v/t3" && [ -x "$t" ] && [ "$(readlink "$HOME/.local/bin/t3")" != "$t" ] && ln -sfn "$t" "$HOME/.local/bin/t3" && echo "Relinked t3 to $v"; true'
+for i in $(seq 1 24); do
+  "$B" ssh "$ID" -- "$relink" </dev/null 2>/dev/null | grep Relinked || true
+  if [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' https://julds.taildbdfb2.ts.net/.well-known/t3/environment)" = 200 ]; then echo "julds is up; T3 reachable over Tailscale."; exit 0; fi
+  sleep 5
+done
+echo "julds resumed but T3 is not answering at https://julds.taildbdfb2.ts.net yet; check: boat ssh $ID -- systemctl --user status t3code.service" >&2; exit 1

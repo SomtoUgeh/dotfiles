@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Stop the julds boat VM now (between agent turns only), then refresh the named snapshot
+# julds-latest, which never expires (a stopped disk is otherwise deleted after 14 days).
+export BOAT_NO_UPDATE=1; B="$HOME/.ascii/bin/boat"; ID=$(awk '$1=="julds"{print $2}' "$HOME/.config/boat-vms")
+"$B" stop "$ID" >/dev/null || exit 1
+for i in $(seq 1 60); do [ "$("$B" info "$ID" --json | /usr/bin/python3 -c 'import json,sys;print(json.load(sys.stdin)["sandbox"]["state"])')" = stopped ] && break; sleep 3; done
+"$B" snapshot "$ID" julds-latest >/dev/null && echo "julds stopped; named snapshot julds-latest refreshed."

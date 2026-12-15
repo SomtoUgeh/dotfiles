@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Keep boat reverse tunnels from this Mac to a boat VM while it is up (default: julds):
+#   - Mac-local Executor 2 (127.0.0.1:4312) -> VM 127.0.0.1:4312 (executor_v2_local)
+#   - Mac sshd (127.0.0.1:22) -> VM 127.0.0.1:2222 (T3 device hosts, iOS Simulators)
+# Restarts a tunnel when the VM stops/resumes or when its probe from the VM fails (every 2 minutes).
+# The Executor 1 tunnel (4789) was removed on 26 Oct 2026; see julds-executor-bridge.bak-v1-20261026.
+# Stopping a tunnel also kills boat's ssh child: an orphaned ssh keeps the VM port, and every
+# new forward then fails with "remote port forwarding failed" (seen on julds, 7 Nov 2026).
+# Note: with --reverse, boat treats --local as the VM port and --remote as the Mac port (opposite of its help text).
+# Run by ~/Library/LaunchAgents/com.julds.boat-executor-bridge.plist (KeepAlive).
+# The julds id comes from ~/.config/boat-vms, so a rebuilt julds needs only that file changed (15 Dec 2026).
+# Usage: julds-executor-bridge [sandbox id] [ssh tunnel: yes|no]. The project VMs (7 Nov 2026)
+# run it as com.julds.boat-executor-bridge.<project> with "<id> no": Executor only.
+export BOAT_NO_UPDATE=1; B="$HOME/.ascii/bin/boat"; ID=${1:-$(awk '$1=="julds"{print $2}' "$HOME/.config/boat-vms")}; SSH_TUNNEL=${2:-yes}; v2child=""; sshchild=""; last_probe=0
+log() { echo "$(date '+%F %T') $*"; }
+state() { "$B" info "$ID" --json 2>/dev/null | /usr/bin/python3 -c 'import json,sys;print(json.load(sys.stdin)["sandbox"]["state"])' 2>/dev/null; }
+stop_v2() { [ -n "$v2child" ] && { pkill -P "$v2child" 2>/dev/null; kill "$v2child" 2>/dev/null; }; wait "$v2child" 2>/dev/null; v2child=""; }
+stop_ssh() { [ -n "$sshchild" ] && { pkill -P "$sshchild" 2>/dev/null; kill "$sshchild" 2>/dev/null; }; wait "$sshchild" 2>/dev/null; sshchild=""; }
+trap 'stop_v2; stop_ssh; exit 0' INT TERM
+while true; do
+  s=$(state)
+  if [ "$s" = running ] || [ "$s" = idle ] || [ "$s" = ready ]; then
+    if [ -n "$v2child" ] && [ $(( $(date +%s) - last_probe )) -ge 120 ]; then
+      last_probe=$(date +%s)
+      v2code=$("$B" ssh "$ID" -- 'curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:4312/' 2>/dev/null | tail -1)
+      [ "$v2code" = 200 ] || { log "v2 probe got '$v2code': restarting v2 tunnel"; stop_v2; }
+      [ "$SSH_TUNNEL" = yes ] && sshok=$("$B" ssh "$ID" -- 'timeout 5 bash -c "head -c 4 </dev/tcp/127.0.0.1/2222" 2>/dev/null' 2>/dev/null | tail -1)
+      [ "$SSH_TUNNEL" = yes ] && { [ "$sshok" = SSH- ] || { [ -n "$sshchild" ] && log "ssh probe got '$sshok': restarting ssh tunnel"; stop_ssh; }; }
+    fi
+    if [ -z "$v2child" ] || ! kill -0 "$v2child" 2>/dev/null; then
+      "$B" forward "$ID" --reverse --local 4312 --remote 4312 >/dev/null 2>&1 & v2child=$!; last_probe=$(date +%s); log "v2 tunnel started (pid $v2child)"
+    fi
+    if [ "$SSH_TUNNEL" = yes ] && { [ -z "$sshchild" ] || ! kill -0 "$sshchild" 2>/dev/null; }; then
+      "$B" forward "$ID" --reverse --local 2222 --remote 22 >/dev/null 2>&1 & sshchild=$!; log "ssh tunnel started (pid $sshchild)"
+    fi
+  else
+    [ -n "$v2child" ] && { log "$ID is ${s:-unknown}: stopping tunnels"; stop_v2; }
+    [ -n "$sshchild" ] && stop_ssh
+  fi
+  sleep 20
+done
