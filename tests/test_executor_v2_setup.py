@@ -93,12 +93,11 @@ class ExecutorV2Tests(unittest.TestCase):
     def test_sync_treats_local_v2_as_gateway(self):
         self.run_setup(retire_v1=True)
         sync(self.home, REPO)
-        servers = tomlkit.parse((self.home / ".codex/config.toml").read_text())["mcp_servers"]
-        defaults = tomlkit.parse((REPO / "agents/codex/config.toml").read_text())["mcp_servers"]
+        servers = tomlkit.parse((self.home / ".codex/config.toml").read_text()).get("mcp_servers", {})
+        self.assertNotIn("mcp_servers", tomlkit.parse((REPO / "agents/codex/config.toml").read_text()))
         from sync_agent_config import EXECUTOR_DIRECT_DEFAULTS
         for name in EXECUTOR_DIRECT_DEFAULTS:
-            if name in defaults:
-                self.assertNotIn(name, servers)
+            self.assertNotIn(name, servers)
 
 
 if __name__ == "__main__":

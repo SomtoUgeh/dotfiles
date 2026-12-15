@@ -18,11 +18,40 @@ import tempfile
 import tomlkit
 
 REPO = Path(__file__).resolve().parent.parent
-EXECUTOR_DIRECT_DEFAULTS = ("cloudflare", "context7", "exa", "granola", "openaiDeveloperDocs", "paper", "playwright", "posthog", "postman")
+# Direct MCP servers agents/codex/config.toml used to seed. Executor 2 provides all of them (through
+# T3's gateway), so sync removes an entry that still has exactly this definition. An entry pointing
+# somewhere else was set up on purpose and is left alone.
+RETIRED_DIRECT = {
+    "cloudflare": {"url": "https://mcp.cloudflare.com/mcp"},
+    "context7": {"url": "https://mcp.context7.com/mcp"},
+    "exa": {"url": "https://mcp.exa.ai/mcp"},
+    "granola": {"url": "https://mcp.granola.ai/mcp"},
+    "openaiDeveloperDocs": {"url": "https://developers.openai.com/mcp"},
+    "paper": {"url": "http://127.0.0.1:29979/mcp"},
+    "playwright": {"command": "npx", "args": ["@playwright/mcp@latest"]},
+    "posthog": {"url": "https://mcp-eu.posthog.com/mcp"},
+    "postman": {"url": "https://mcp.postman.com/mcp"},
+}
+EXECUTOR_DIRECT_DEFAULTS = tuple(RETIRED_DIRECT)
 OVERLAPPING_PLUGIN_SKILLS = {
     "build-web-apps": ("react-best-practices", "stripe-best-practices"),
     "product-design": ("image-to-code",),
 }
+
+
+def retire_direct(current) -> None:
+    servers = current.get("mcp_servers")
+    if not isinstance(servers, MutableMapping):
+        return
+    for name, old in RETIRED_DIRECT.items():
+        entry = servers.get(name)
+        if not isinstance(entry, MutableMapping):
+            continue
+        if all(entry.get(key) == value for key, value in old.items()) and (
+                "url" in old or entry.get("url") is None):
+            del servers[name]
+    if not servers:
+        del current["mcp_servers"]
 
 
 def seed_defaults(current, defaults) -> None:
@@ -153,12 +182,11 @@ def sync(home: Path, repo: Path, check: bool = False) -> list[Path]:
     current_text = config.read_text() if config.exists() else ""
     current = tomlkit.parse(current_text)
     defaults = tomlkit.parse((repo / "agents/codex/config.toml").read_text())
-    gateways = [current.get("mcp_servers", {}).get(name) for name in ("executor", "executor_v2_local")]
-    if any(isinstance(g, MutableMapping) and g.get("enabled") is not False for g in gateways):
-        # An opted-in host gets these tools from Executor. Preserve existing
-        # custom entries, but never recreate removed direct definitions.
-        for name in EXECUTOR_DIRECT_DEFAULTS:
-            defaults.get("mcp_servers", {}).pop(name, None)
+    # Every host gets these tools from Executor 2. Never seed them, and remove copies an older
+    # sync wrote (they came back on every VM rebuild or restore until 15 Dec 2026).
+    for name in EXECUTOR_DIRECT_DEFAULTS:
+        defaults.get("mcp_servers", {}).pop(name, None)
+    retire_direct(current)
     keep_transports(current, defaults)
     seed_defaults(current, defaults)
     seed_skill_choices(current, home)

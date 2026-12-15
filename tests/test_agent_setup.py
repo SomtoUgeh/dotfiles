@@ -237,7 +237,28 @@ class ConfigTests(unittest.TestCase):
             # The default has `env_http_headers` beside `url`. Codex refuses both in a stdio server.
             self.assertEqual(dict(servers["context7"]), {"command": "/usr/local/bin/context7"})
             self.assertEqual(dict(servers["playwright"]), {"url": "http://127.0.0.1:1/mcp"})
-            self.assertIn("url", servers["cloudflare"])
+            self.assertNotIn("cloudflare", servers)
+
+    def test_retired_direct_servers_are_removed_and_never_seeded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            config = home / ".codex/config.toml"
+            config.parent.mkdir()
+            config.write_text('[mcp_servers.cloudflare]\nurl = "https://mcp.cloudflare.com/mcp"\n\n'
+                              '[mcp_servers.context7]\nurl = "https://mcp.context7.com/mcp"\n\n'
+                              '[mcp_servers.context7.env_http_headers]\nCONTEXT7_API_KEY = "CONTEXT7_API_KEY"\n\n'
+                              '[mcp_servers.playwright]\nargs = ["@playwright/mcp@latest"]\ncommand = "npx"\n\n'
+                              '[mcp_servers.posthog]\nurl = "https://mcp.posthog.com/mcp"\n\n'
+                              '[mcp_servers.computer]\ncommand = "/usr/bin/python3"\n')
+            setup.sync(home, REPO)
+            servers = tomlkit.parse(config.read_text())["mcp_servers"]
+            # Old seeded copies go; a server pointed somewhere else and unrelated servers stay.
+            self.assertEqual(sorted(servers), ["computer", "posthog"])
+            setup.sync(home, REPO)
+            self.assertEqual(sorted(tomlkit.parse(config.read_text())["mcp_servers"]), ["computer", "posthog"])
+            fresh = Path(directory) / "fresh"
+            setup.sync(fresh, REPO) if (fresh / ".codex").mkdir(parents=True) is None else None
+            self.assertNotIn("mcp_servers", tomlkit.parse((fresh / ".codex/config.toml").read_text()))
 
     def test_duplicate_plugin_skills_are_disabled_by_path_after_upgrade(self):
         with tempfile.TemporaryDirectory() as directory:

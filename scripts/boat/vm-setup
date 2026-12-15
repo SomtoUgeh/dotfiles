@@ -725,7 +725,9 @@ W
   else
     todo "Executor: no ~/.config/executor-v2/cloud.token (add the shared secret files to boat environment $BOAT_ENV)"
   fi
-  claude mcp get boat-docs >/dev/null 2>&1 || claude mcp add --transport http boat-docs --scope user https://docs.boat.dev/mcp >/dev/null 2>&1 || true
+  # Boat docs is an Executor app (boat-docs, added 15 Dec 2026), like every other tool, so agents get it
+  # through T3's gateway. Remove the direct copy older syncs added to Claude.
+  claude mcp get boat-docs 2>/dev/null | grep -q "docs.boat.dev/mcp" && claude mcp remove -s user boat-docs >/dev/null 2>&1 && say "Claude: removed its own boat-docs entry (Executor has it)"
   local agy_dirs=("$HOME/.gemini/config") d
   for d in "$HOME/.t3/userdata/providers/antigravity"/*/config; do
     [ -d "$d" ] && agy_dirs+=("$d")
@@ -743,23 +745,16 @@ for d in dirs:
     servers = data.setdefault("mcpServers", {})
     if not isinstance(servers, dict):
         raise ValueError(f"Expected mcpServers object in {path}")
-    desired = {"boat-docs": {"url": "https://docs.boat.dev/mcp"}}
     changed = False
     # Executor reaches Antigravity through T3's gateway; a copy here was a second, competing entry.
     for name in ("executor_v2", "executor_v2_local"):
         if name in servers:
             del servers[name]
             changed = True
-    for name, entry in desired.items():
-        prior = servers.get(name)
-        merged = dict(entry)
-        if isinstance(prior, dict):
-            for flag in ("enabled", "disabled"):
-                if flag in prior:
-                    merged[flag] = prior[flag]
-        if prior != merged:
-            servers[name] = merged
-            changed = True
+    # Boat docs is an Executor app now; drop the direct copy older syncs wrote.
+    if isinstance(servers.get("boat-docs"), dict) and servers["boat-docs"].get("url") == "https://docs.boat.dev/mcp":
+        del servers["boat-docs"]
+        changed = True
     rendered = json.dumps(data, indent=2) + "\n"
     if changed or not path.exists() or rendered != raw:
         with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False, encoding="utf-8") as tmp:

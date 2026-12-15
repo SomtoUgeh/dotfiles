@@ -12,40 +12,12 @@ memories = true
 multi_agent = true
 prevent_idle_sleep = true
 
-# Executor 2 is provided by T3's MCP gateway as stdio. Do not add
-# [mcp_servers.executor_v2] with a url here: Codex then fails with
+# No MCP servers here. Every tool (Cloudflare, Context7, Exa, Granola, OpenAI docs, Paper,
+# Playwright, PostHog, Postman, Boat docs, ...) comes through Executor 2, which T3's MCP gateway
+# hands to Codex as stdio executor_v2 / executor_v2_local. Add new tools as Executor apps, not here.
+# Do not add [mcp_servers.executor_v2] with a url either: Codex then fails with
 # "url is not supported for stdio in mcp_servers.executor_v2".
-
-[mcp_servers.cloudflare]
-url = "https://mcp.cloudflare.com/mcp"
-
-[mcp_servers.context7]
-url = "https://mcp.context7.com/mcp"
-
-[mcp_servers.context7.env_http_headers]
-CONTEXT7_API_KEY = "CONTEXT7_API_KEY"
-
-[mcp_servers.exa]
-url = "https://mcp.exa.ai/mcp"
-
-[mcp_servers.granola]
-url = "https://mcp.granola.ai/mcp"
-
-[mcp_servers.openaiDeveloperDocs]
-url = "https://developers.openai.com/mcp"
-
-[mcp_servers.paper]
-url = "http://127.0.0.1:29979/mcp"
-
-[mcp_servers.playwright]
-args = ["@playwright/mcp@latest"]
-command = "npx"
-
-[mcp_servers.posthog]
-url = "https://mcp-eu.posthog.com/mcp"
-
-[mcp_servers.postman]
-url = "https://mcp.postman.com/mcp"
+# scripts/sync_agent_config.py removes the direct entries this file used to seed (15 Dec 2026).
 
 [plugins."canva@openai-curated"]
 enabled = true
