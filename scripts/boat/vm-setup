@@ -223,6 +223,26 @@ L
   chmod +x "$HOME/.local/bin/t3-service-launcher"
 }
 
+put_t3_storage_cleanup() {
+  [ -f "$HOME/.t3/userdata/settings.json" ] || return 0
+  # T3's own Cleanup (Settings > Storage) clears old worktrees, browser artifacts and logs, so they never
+  # pile up in boat saves (old julds, 15 Dec 2026: 15 GB of stale worktrees). Set only when unset, so a
+  # change made in T3 stays. T3 reads its settings file again by itself, so this needs no restart.
+  python3 - "$HOME/.t3/userdata/settings.json" <<'PY' || true
+import json, os, sys, tempfile
+p = sys.argv[1]; d = json.load(open(p))
+want = {"worktreeAfterDays": 7, "worktreeSettledAfterDays": 7, "worktreeOnMerge": True,
+        "worktreeOnDelete": True, "browserArtifactsAfterDays": 7, "logsAfterDays": 7}
+sc = d.get("storageCleanup") if isinstance(d.get("storageCleanup"), dict) else {}
+if any(sc.get(k) not in (None, False) for k in want): sys.exit(0)
+d["storageCleanup"] = {**sc, **want}
+with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(p), delete=False, encoding="utf-8") as tmp:
+    json.dump(d, tmp, indent=2); tmp.write("\n")
+os.replace(tmp.name, p)
+print("== T3: storage cleanup on (worktrees, browser artifacts and logs after 7 days)")
+PY
+}
+
 stage_t3() {
   say "T3"
   # Pin to the desktop app's version (T3CODE_VERSION): a newer desktop cannot reach an older VM (11 Nov 2026).
@@ -245,6 +265,7 @@ p = sys.argv[1]; d = json.load(open(p))
 if d.get("linkedEnvironmentsEnabled") is True: sys.exit(1)
 d["linkedEnvironmentsEnabled"] = True; json.dump(d, open(p, "w"), indent=2)
 PY
+  put_t3_storage_cleanup
   systemctl --user daemon-reload
   # Restart only when something changed or T3 is down: a restart stops running agent turns.
   if [ $changed = 1 ] || ! systemctl --user is-active --quiet t3code.service; then
@@ -343,7 +364,7 @@ put_boatignore() {
 /.zcompdump*
 IGN
     for p in /code /.t3/worktrees; do
-      for d in node_modules dist .next .turbo .wrangler .output .svelte-kit .nuxt .vite coverage playwright-report test-results .venv __pycache__ .gradle app/build android/build target; do
+      for d in node_modules dist .next .turbo .wrangler .output .svelte-kit .nuxt .vite coverage playwright-report test-results blob-report e2e/artifacts .venv __pycache__ .gradle app/build android/build target; do
         echo "$p/**/$d/"
       done
     done
@@ -831,9 +852,17 @@ stage_timer() {
     systemctl --user reset-failed agent-config-sync.timer agent-config-sync.service >/dev/null 2>&1 || true
     changed=1
   fi
+  # Weekly: delete T3 threads idle for 7 days (pinned, snoozed and running ones stay). T3 has no
+  # setting for this; a big thread history slowed icb and julds wakes (15 Dec 2026). Persistent runs a
+  # missed week at the next wake.
+  printf '[Unit]\nDescription=Delete T3 threads idle for 7 days (t3-prune-threads)\n[Service]\nType=oneshot\nExecStart=/bin/bash -lc %s\n' \
+    "'$D/scripts/boat/t3-prune-threads --days 7'" | put "$u/t3-prune-threads.service" && changed=1
+  printf '[Unit]\nDescription=Weekly T3 thread clean-up\n[Timer]\nOnCalendar=Sun 04:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' |
+    put "$u/t3-prune-threads.timer" && changed=1
   [ $changed = 1 ] && systemctl --user daemon-reload
   [ -L "$HOME/.local/bin/vm-setup" ] || ln -sfn "$D/scripts/boat/vm-setup" "$HOME/.local/bin/vm-setup"
   systemctl --user enable --now -q vm-setup-sync.timer
+  systemctl --user enable --now -q t3-prune-threads.timer
 }
 
 stage_status() {
@@ -859,6 +888,7 @@ stage_status() {
   chk "T3 may hold its sleep inhibitor" 'sudo test -s /etc/polkit-1/rules.d/50-t3code-keep-awake.rules'
   chk "vm-heal set up" '[ -f "$HOME/.local/share/vm-heal/conf" ]'
   chk "hourly sync timer" 'systemctl --user is-active --quiet vm-setup-sync.timer'
+  chk "weekly T3 thread clean-up timer" 'systemctl --user is-active --quiet t3-prune-threads.timer'
   printf 'vm-setup %s on %s: %d ok' "$P" "$(hostname)" "${#ok[@]}"
   [ ${#bad[@]} -eq 0 ] && echo || { echo ", not yet:"; printf '  - %s\n' "${bad[@]}"; }
 }
@@ -876,8 +906,10 @@ fi
 case "${1:-all}" in
   all) run base tailscale t3 keepalive git dotfiles shell agents aside project check heal idle timer status ;;
   # keepalive is in sync so a changed keepalive script (t3-hold, 15 Dec 2026) reaches every VM; it also writes .boatignore.
-  sync) run dotfiles shell agents aside keepalive
+  # timer and the T3 storage cleanup are in sync so the weekly thread clean-up reaches running VMs too.
+  sync) run dotfiles shell agents aside keepalive timer
         put_t3_launcher
+        put_t3_storage_cleanup
         clean_docker_volumes
         clean_vm_bloat
         clean_leftovers

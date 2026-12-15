@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+// Delete T3 threads nobody has touched for a while, so the T3 database and Boat saves stay small.
+// T3 has no setting for this (its Cleanup covers worktrees, browser files and logs only), so this
+// sends T3's own thread.delete command, the same one the app's Delete button sends.
+//
+// Kept: pinned or snoozed threads, anything running or waiting on a background task, and any thread
+// updated in the last --days days (default 7). icb was cleaned this way by hand on 15 Dec 2026.
+//
+// Usage: t3-prune-threads [--days 7] [--dry-run]
+import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+
+const args = process.argv.slice(2);
+const dryRun = args.includes("--dry-run");
+const daysArg = args.indexOf("--days");
+const days = daysArg >= 0 ? Number(args[daysArg + 1]) : 7;
+if (!Number.isFinite(days) || days < 3) throw new Error("--days must be 3 or more");
+const origin = process.env.T3_ORIGIN ?? "http://127.0.0.1:3773";
+const PROTOCOL = "2";
+
+const home = process.env.HOME;
+const versions = join(home, ".t3/runtime/versions");
+const latest = readdirSync(versions)
+  .filter((v) => !v.startsWith("."))
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  .at(-1);
+const t3 = join(versions, latest, "t3");
+
+const issued = JSON.parse(
+  execFileSync(t3, ["auth", "session", "issue", "--label", "t3-prune-threads", "--ttl", "30m",
+    "--scope", "orchestration:read", "--scope", "orchestration:operate", "--json"], { encoding: "utf8" }),
+);
+const headers = { Authorization: `Bearer ${issued.token}`, "x-t3-orchestration-protocol": PROTOCOL };
+
+try {
+  const shell = await (await fetch(`${origin}/api/orchestration/shell`, { headers })).json();
+  const cutoff = Date.now() - days * 86_400_000;
+  const all = [...(shell.threads ?? []), ...(shell.archivedThreads ?? [])].filter((t) => !t.deletedAt);
+  const old = all.filter((t) =>
+    !t.pinnedAt && !t.snoozedUntil && !t.activeRunId && !t.activityRunStatus &&
+    t.status !== "running" && !(t.pendingBackgroundTasks?.length) && !t.pendingRuntimeRequest &&
+    Date.parse(t.updatedAt) < cutoff);
+  const helpers = old.filter((t) => t.createdBy === "agent").length;
+  console.log(`threads: ${all.length}; idle over ${days} days: ${old.length} (${helpers} started by agents)`);
+  if (!dryRun && old.length > 0) await prune(old);
+} finally {
+  try { execFileSync(t3, ["auth", "session", "revoke", issued.sessionId], { stdio: "ignore" }); } catch {}
+}
+
+async function prune(old) {
+  const ticket = await (await fetch(`${origin}/api/auth/websocket-ticket`, { method: "POST", headers })).json();
+  const ws = new WebSocket(`${origin.replace(/^http/, "ws")}/ws?orchestrationProtocol=${PROTOCOL}&wsTicket=${encodeURIComponent(ticket.ticket)}`);
+  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+  const pending = new Map();
+  let nextId = 1;
+  ws.onmessage = (event) => {
+    const raw = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString());
+    for (const msg of Array.isArray(raw) ? raw : [raw]) {
+      if (msg._tag === "Ping") ws.send(JSON.stringify({ _tag: "Pong" }));
+      if (msg._tag === "Exit" && pending.has(String(msg.requestId))) {
+        pending.get(String(msg.requestId))(msg.exit);
+        pending.delete(String(msg.requestId));
+      }
+    }
+  };
+  const call = (tag, payload) => new Promise((resolve) => {
+    const id = String(nextId++);
+    pending.set(id, resolve);
+    ws.send(JSON.stringify({ _tag: "Request", id, tag, payload, headers: [] }));
+    setTimeout(() => pending.has(id) && (pending.delete(id), resolve({ _tag: "Failure", cause: "timeout" })), 30_000);
+  });
+
+  let deleted = 0, failed = 0;
+  for (const t of old) {
+    const exit = await call("orchestration.dispatchCommand", { type: "thread.delete", commandId: randomUUID(), threadId: t.id });
+    if (exit?._tag === "Success") deleted++; else failed++;
+  }
+  ws.close();
+  console.log(`deleted ${deleted}, failed ${failed}`);
+}
