@@ -106,6 +106,9 @@ This is a boat project VM for one project. Several agents share it (8 vCPU, 16 G
   and prints the output, the time and the cost. Run `boat-check --help` for options.
 - Never run the full e2e suite on this machine.
 - Keep at most 3 worktrees. Remove a worktree when its work is merged or abandoned.
+- Boat snapshots `/home/user` every minute and never snapshots `/tmp` or `~/.cache`.
+  Put scratch runs, temporary clones, Playwright/Chrome profiles, test APKs and
+  verification artifacts in `/tmp` or `~/.cache`, never in `~/.local/share` or `~/`.
 - When you call `boat` yourself, always pass the sandbox id. `current` does not
   work in scripts.
 - Never quote boat prices from memory. Read `boat limits` or the cost line that
