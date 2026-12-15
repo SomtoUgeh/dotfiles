@@ -875,9 +875,9 @@ fi
 
 case "${1:-all}" in
   all) run base tailscale t3 keepalive git dotfiles shell agents aside project check heal idle timer status ;;
-  sync) run dotfiles shell agents aside
+  # keepalive is in sync so a changed keepalive script (t3-hold, 15 Dec 2026) reaches every VM; it also writes .boatignore.
+  sync) run dotfiles shell agents aside keepalive
         put_t3_launcher
-        put_boatignore
         clean_docker_volumes
         clean_vm_bloat
         clean_leftovers
