@@ -62,5 +62,19 @@ esac
 export PATH
 # ASCII BOAT SHELL INTEGRATION END boat
 
+# ============================================================================
+# Boat VM cache routing (~/.cache is never snapshotted by Boat)
+# ============================================================================
+if [ "$(uname -s)" = Linux ] && [ -d /opt/ascii-agent ]; then
+  export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.cache/gradle}"
+  export npm_config_cache="${npm_config_cache:-$HOME/.cache/npm}"
+  export npm_config_store_dir="${npm_config_store_dir:-$HOME/.cache/pnpm/store}"
+  export PNPM_STORE_DIR="${PNPM_STORE_DIR:-$HOME/.cache/pnpm/store}"
+  export BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-$HOME/.cache/bun}"
+  export GOMODCACHE="${GOMODCACHE:-$HOME/.cache/go-mod}"
+  export UV_CACHE_DIR="${UV_CACHE_DIR:-$HOME/.cache/uv}"
+  export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$HOME/.cache/pip}"
+fi
+
 # Machine-only lines (a boat VM's project tools, written by vm-setup from projects/<p>.env).
 [ -r "$HOME/.zshenv.local" ] && . "$HOME/.zshenv.local"
