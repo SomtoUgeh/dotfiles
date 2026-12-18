@@ -6,10 +6,15 @@ an additional runtime prerequisite. Tool configuration belongs to each harness.
 
 ## Shared MCP access
 
-Always use Executor for MCP tools and services: Executor Cloud for internet
-services and local Executor for host-bound tools. Use a native connector or MCP
-tool only when Executor has no verified equivalent, and say so. Before using a
-migrated service, follow the
+Call built-in harness controls exposed over MCP directly. Do not probe Executor
+or announce a fallback. This includes T3 Code's `t3-code` thread, delegation,
+workflow, device, `preview_*`, `html_preview`, `html_render`, pull-request,
+schedule, and `request_secret` tools.
+
+For external services, use Executor first. Use Executor Cloud (`executor_v2`)
+for internet services and local Executor (`executor_v2_local`) for host-bound
+tools. Use a native connector or MCP tool only when Executor has no verified
+equivalent, and say so. Before using a migrated service, follow the
 [Executor routing workflow](../skills/RUNTIME_TOOLS.md#executor-routing) for
 discovery, account selection, approvals, and native-tool exceptions.
 
@@ -51,6 +56,26 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
 - Preserve unrelated work and the user's latest corrections. Answer side
   questions without losing the original task unless the user replaces it.
 
+## Threads, subagents, and workflows
+
+- **Subagents in the current thread.** Default to subagents for bounded research,
+  reviews, log or trace parsing, and parallel work whose results return here.
+  For the same provider and inherited settings, use `Agent`, `spawn_agent`,
+  `invoke_subagent`, or `task`. Use T3 `delegate_task` for another provider or
+  model, custom options, background runs, extra slots, or `isolation: "worktree"`.
+  Keep one lead reviewer and do dependent work sequentially.
+- **Workflow in the current thread.** Use `run_workflow` or a harness workflow
+  only on explicit request or when code can coordinate large fan-outs, pass
+  outputs between stages, or aggregate results more effectively than individual
+  subagents. Never use a workflow for a single delegated task.
+- **New standalone thread.** Use `t3_thread_launch` or `create_threads` only when
+  the user asks for a new thread or a project charter requires one. Use these
+  for independent work that needs lasting sidebar history, its own branch or
+  worktree, a separate PR lifecycle, or a cross-machine handoff. Parallel work
+  or delegation alone never warrants a new thread.
+
+See [Threads, subagents, and workflows](../skills/RUNTIME_TOOLS.md#threads-subagents-and-workflows).
+
 ## Working with the repository
 
 - State your understanding before broad investigation. Read project instructions
@@ -58,9 +83,8 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   the affected boundary rather than a fixed reading itinerary. Read an affected
   file fully before editing it. If repeated attempts fail, reassess the cause
   and approach; report a concrete blocker when progress needs user input.
-- Give independent subagents bounded ownership when delegation helps. Preserve
-  others' edits, respect dependencies and concurrency limits, and verify returned
-  findings. Keep one lead reviewer; do dependent work sequentially.
+- Give each worker clear ownership. Preserve others' edits, respect concurrency
+  limits, and verify returned findings.
 - Run focused checks for the changed behavior and error paths. Do not mirror
   trivial implementation details with tests.
 

@@ -9,7 +9,7 @@ a reason to stop work when the fallback can complete it.
 | --- | --- | --- | --- | --- |
 | Ask a necessary question | `AskUserQuestion` | `request_user_input_async`, or `request_user_input` in its supported mode | `question` | Ask concisely in chat; continue independent work |
 | Track progress | `TodoWrite` | `update_plan` when exposed | `todowrite` / `todoread` | Maintain a short in-context checklist; no unsolicited file |
-| Launch a worker | `Agent` | `spawn_agent` / collaboration tools | `task` | Work locally; disclose when independence could not be provided |
+| Launch a worker (Antigravity uses `invoke_subagent`) | `Agent` | `spawn_agent` / collaboration tools | `task` | See [Threads, subagents, and workflows](#threads-subagents-and-workflows). Work locally; disclose when independence could not be provided |
 | Read a skill | `Skill` or `/skill-name` | `$skill-name` or skill loader | `skill` | Read the discovered `SKILL.md` and resolve references from its real directory |
 | Read official web docs | `WebFetch` / search tools | Docs MCP / web tools | `webfetch` / search tools | Use an available read-only HTTP client; report inaccessible sources |
 | Interact with a browser | Available browser tool/CLI | Native browser or installed browser tool | Available browser tool/CLI | See [Browser verification](#browser-verification); otherwise report the specific unverified interaction |
@@ -38,6 +38,33 @@ a reason to stop work when the fallback can complete it.
   Shared role guidance lives in `agents/shared/AGENTS.md`. Verify an actual
   distinct model before promising a cross-model review.
 
+## Threads, subagents, and workflows
+
+Explicit user instructions and repository orchestration charters override
+these defaults. For example, a project's `CHARTER.md` can require top-level
+threads.
+
+| Scope | Tools | When to use | When not to use | Context and isolation |
+| --- | --- | --- | --- | --- |
+| Subagent in current thread | Claude Code `Agent`, Codex `spawn_agent`, OpenCode `task`, Antigravity `invoke_subagent`, T3 Code `delegate_task` | Bounded research, reviews, log or trace parsing, parallel tasks | Work that needs its own sidebar history | Results return here. T3 can isolate a worker in a worktree. |
+| Workflow in current thread | T3 Code `run_workflow` or a harness workflow | Explicit workflow request or multi-stage work that benefits from code-driven coordination | Ordinary coding or a single delegated task | Stages exchange outputs within this thread. |
+| New standalone top-level thread | T3 Code `t3_thread_launch` or `create_threads` | Independent work with its own history, branch, PR lifecycle, or machine handoff | Parallelism or delegation alone | Each thread has visible sidebar history. Threads can share a checkout. |
+
+- **Subagents.** Use the native tool for a model it supports on the same
+  provider with inherited settings. Use `delegate_task` for another provider
+  or model outside that set, custom `target.options`, background execution,
+  extra slots, or `isolation: "worktree"`.
+- **Workflows.** Keep the workflow in this thread. Unless explicitly requested,
+  use one only when code handles large fan-outs, feeds stage outputs into later
+  stages, or aggregates results more effectively than individual subagents.
+- **Standalone threads.** Launch only on a user request for a new thread or a
+  charter requirement. Give each thread a self-contained brief. Use
+  `t3_thread_launch` for one thread or to target a separate branch, worktree,
+  or machine. Set `workspaceStrategy` for branch and worktree selection. Never
+  create thread worktrees in the shell. Use `create_threads` for a batch in
+  the same checkout. Allow one writer per worktree. Add threads to the active
+  topic group when applicable and refer to each by its verbatim `link`.
+
 ## Browser verification
 
 The user's named browser tool wins. Otherwise pick by environment:
@@ -57,6 +84,11 @@ Project QA skills (for example a repository's `verify-*` skills) give the
 origins, accounts, and evidence rules.
 
 ## Executor routing
+
+Call built-in harness controls exposed over MCP directly, without probing
+`executor_v2` or `executor_v2_local` or printing a fallback disclaimer. These
+include T3 Code's `t3-code` thread, delegation, workflow, device, `preview_*`,
+`html_preview`, `html_render`, pull-request, schedule, and `request_secret` tools.
 
 On the Mac, use `executor_v2` (Executor 2 in the cloud) for internet services and
 `executor_v2_local` for tools that need the Mac: Paper, Playwright, 1Password,
