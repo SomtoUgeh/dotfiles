@@ -60,13 +60,14 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
 
 - **Subagents in the current thread.** Default to subagents for bounded research,
   reviews, log or trace parsing, and parallel work whose results return here.
-  For the same provider and inherited settings, use `Agent`, `spawn_agent`,
-  `invoke_subagent`, or `task`. Use T3 `delegate_task` for another provider or
-  model, custom options, background runs, extra slots, or `isolation: "worktree"`.
+  Use the native tool (`Agent`, `spawn_agent`, `invoke_subagent`, or `task`) when
+  the child uses your provider, a model it offers, and no settings beyond yours.
+  Use T3 `delegate_task` for another provider's model, custom options, background
+  runs, extra slots, or `isolation: "worktree"`.
   Keep one lead reviewer and do dependent work sequentially.
-- **Workflow in the current thread.** Use `run_workflow` or a harness workflow
-  only on explicit request or when code can coordinate large fan-outs, pass
-  outputs between stages, or aggregate results more effectively than individual
+- **Workflow in the current thread.** Use Claude Code's `Workflow` or Antigravity's
+  `run_workflow` only when the user or a skill or charter they invoked asks for
+  a workflow. If a workflow would help but nobody asked, say so and use
   subagents. Never use a workflow for a single delegated task.
 - **New standalone thread.** Use `t3_thread_launch` or `create_threads` only when
   the user asks for a new thread or a project charter requires one. Use these

@@ -40,23 +40,22 @@ a reason to stop work when the fallback can complete it.
 
 ## Threads, subagents, and workflows
 
-Explicit user instructions and repository orchestration charters override
-these defaults. For example, a project's `CHARTER.md` can require top-level
-threads.
+User instructions, skills the user invokes (such as `p3-mode`), and repository
+orchestration charters (such as `CHARTER.md`) override these defaults.
 
 | Scope | Tools | When to use | When not to use | Context and isolation |
 | --- | --- | --- | --- | --- |
 | Subagent in current thread | Claude Code `Agent`, Codex `spawn_agent`, OpenCode `task`, Antigravity `invoke_subagent`, T3 Code `delegate_task` | Bounded research, reviews, log or trace parsing, parallel tasks | Work that needs its own sidebar history | Results return here. T3 can isolate a worker in a worktree. |
-| Workflow in current thread | T3 Code `run_workflow` or a harness workflow | Explicit workflow request or multi-stage work that benefits from code-driven coordination | Ordinary coding or a single delegated task | Stages exchange outputs within this thread. |
+| Workflow in current thread | Claude Code `Workflow`, Antigravity `run_workflow` | Only when the user or a skill or charter they invoked requests a workflow | Ordinary coding or a single delegated task | Stages exchange outputs within this thread. |
 | New standalone top-level thread | T3 Code `t3_thread_launch` or `create_threads` | Independent work with its own history, branch, PR lifecycle, or machine handoff | Parallelism or delegation alone | Each thread has visible sidebar history. Threads can share a checkout. |
 
-- **Subagents.** Use the native tool for a model it supports on the same
-  provider with inherited settings. Use `delegate_task` for another provider
-  or model outside that set, custom `target.options`, background execution,
-  extra slots, or `isolation: "worktree"`.
-- **Workflows.** Keep the workflow in this thread. Unless explicitly requested,
-  use one only when code handles large fan-outs, feeds stage outputs into later
-  stages, or aggregates results more effectively than individual subagents.
+- **Subagents.** Use the native tool when the child uses your provider, a model
+  it offers, and no settings beyond yours. Use T3 `delegate_task` for another
+  provider's model, custom `target.options`, background execution, extra slots,
+  or `isolation: "worktree"`.
+- **Workflows.** Keep the workflow in this thread. If a workflow would help
+  but nobody asked, say so and use subagents. Never use a workflow for a
+  single delegated task.
 - **Standalone threads.** Launch only on a user request for a new thread or a
   charter requirement. Give each thread a self-contained brief. Use
   `t3_thread_launch` for one thread or to target a separate branch, worktree,
