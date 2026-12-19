@@ -67,6 +67,7 @@ def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quot
             return string[sindex[0] + 1]
 
     prev_index = -1
+    in_dquote = bool(qdoublequotes)
     while True:
         if sindex[0] >= len(string):
             break
@@ -75,7 +76,7 @@ def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quot
         prev_index = sindex[0]
         c = string[sindex[0]]
         if c in "<>":
-            if (nextchar() != "(" or qheredocument or qdoublequotes or
+            if (nextchar() != "(" or qheredocument or in_dquote or
                     (wordtoken.flags & set([_flags.word.DQUOTE, _flags.word.NOPROCSUB]))):
                 sindex[0] -= 1
                 sindex[0] += 1
@@ -89,7 +90,7 @@ def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quot
         elif c == "~":
             if (wordtoken.flags & set([_flags.word.NOTILDE, _flags.word.DQUOTE]) or
                     (sindex[0] > 0 and not (wordtoken.flags & _flags.word.NOTILDE)) or
-                    qdoublequotes or qheredocument):
+                    in_dquote or qheredocument):
                 wordtoken.flags.clear()
                 wordtoken.flags.add(_flags.word.ITILDE)
                 sindex[0] += 1
@@ -152,12 +153,15 @@ def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quot
             istring += string[sindex[0] + 1:sindex[0] + 2]
             sindex[0] += 2
         elif c == '"':
-            sindex[0] += 1
-            continue
+            if qheredocument:
+                istring += c
+                sindex[0] += 1
+            else:
+                in_dquote = not in_dquote
+                sindex[0] += 1
+                continue
         elif c == "'":
-            if sindex[0] == 0 and string[-1] == "'":
-                return [], string[1:-1]
-            if not qdoublequotes:
+            if not in_dquote and not qheredocument:
                 tindex = sindex[0]
                 close = string.find("'", sindex[0] + 1)
                 if close == -1:

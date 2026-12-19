@@ -16,26 +16,36 @@ export async function runCommand(command, args = [], input, cwd, timeoutMs = 15_
       stderr: "pipe",
     });
 
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      proc.kill("SIGKILL");
-    }, timeoutMs);
     const stderrPromise = new Response(proc.stderr).text();
+    const completion = Promise.all([proc.exited, stderrPromise]);
+    completion.catch(() => {});
+    stderrPromise.catch(() => {});
 
-    try {
-      const [exitCode, stderr] = await Promise.all([proc.exited, stderrPromise]);
-      if (timedOut) {
-        return {
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => {
+        try {
+          proc.kill("SIGKILL");
+        } catch {}
+        try {
+          proc.stderr?.cancel?.().catch(() => {});
+        } catch {}
+        resolve({
           status: null,
           stderr: `Hook command timed out after ${timeoutMs}ms`,
           timedOut: true,
-        };
-      }
-      return {
-        status: exitCode,
-        stderr: stderr.trim(),
-      };
+        });
+      }, timeoutMs);
+    });
+
+    try {
+      return await Promise.race([
+        completion.then(([exitCode, stderr]) => ({
+          status: exitCode,
+          stderr: stderr.trim(),
+        })),
+        timeout,
+      ]);
     } finally {
       clearTimeout(timer);
     }

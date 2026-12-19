@@ -59,6 +59,13 @@ assert.match(timedOutResult.stderr, /Hook command timed out after 100ms/);
 assert.ok(Date.now() - timeoutStart < 1500, 'runCommand should kill a timed out process promptly');
 checks += 4;
 
+const grandchildStart = Date.now();
+const grandchildTimeout = await runCommand('sh', ['-c', 'sleep 1 & wait'], undefined, repo, 100);
+assert.equal(grandchildTimeout.timedOut, true);
+assert.equal(grandchildTimeout.status, null);
+assert.ok(Date.now() - grandchildStart < 1000, 'runCommand should resolve even when a grandchild holds stderr');
+checks += 3;
+
 const directory = mkdtempSync(join(tmpdir(), 'shaping hook '));
 try {
   const path = join(directory, 'shape with spaces.md');

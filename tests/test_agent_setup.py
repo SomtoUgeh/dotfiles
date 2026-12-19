@@ -176,6 +176,12 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(guard.check_destructive("foo='$(git reset --hard)'")[0])
         self.assertTrue(guard.check_destructive('foo="$(git reset --hard)"')[0])
 
+    def test_quote_tracking_handles_adjacent_quoted_text(self):
+        self.assertFalse(guard.check_destructive('git log --grep="it\'s fine"')[0])
+        self.assertTrue(guard.check_destructive("x=\"foo'$(git reset --hard)'\"")[0])
+        self.assertTrue(guard.check_destructive("git log --grep=\"a\\\"b'$(git reset --hard)'\"")[0])
+        self.assertTrue(guard.check_destructive("echo 'a'$(git reset --hard)'b'")[0])
+
     def test_trailing_backslash_completes_cleanly(self):
         self.assertFalse(guard.check_destructive("echo a\\")[0])
 
