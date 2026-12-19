@@ -13,6 +13,7 @@ import json
 import posixpath
 import re
 import shlex
+import signal
 import sys
 
 import bashlex
@@ -30,6 +31,160 @@ def read_heredoc(tokenizer, redirect, line, strip_tabs):
 
 
 bashlex.heredoc.makeheredoc = read_heredoc
+
+_subst = bashlex.subst
+_ast = bashlex.ast
+_flags = bashlex.flags
+_errors = bashlex.errors
+_original_paramexpand = _subst._paramexpand
+
+
+def _paramexpand(parserobj, string, sindex):
+    zindex = sindex + 1
+    if zindex < len(string) and string[zindex] == "{":
+        if string.find("}", zindex + 1) == -1:
+            raise _errors.ParsingError("bad substitution: no closing '}'", string, sindex)
+    return _original_paramexpand(parserobj, string, sindex)
+
+
+_subst._paramexpand = _paramexpand
+
+
+def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quoted, isexp):
+    istring = ""
+    parts = []
+    tindex = [0]
+    sindex = [0]
+    string = wordtoken.value
+
+    def nextchar():
+        sindex[0] += 1
+        if sindex[0] < len(string):
+            return string[sindex[0]]
+
+    def peekchar():
+        if sindex[0] + 1 < len(string):
+            return string[sindex[0] + 1]
+
+    prev_index = -1
+    while True:
+        if sindex[0] >= len(string):
+            break
+        if sindex[0] <= prev_index:
+            raise _errors.ParsingError("word expansion made no progress", string, prev_index)
+        prev_index = sindex[0]
+        c = string[sindex[0]]
+        if c in "<>":
+            if (nextchar() != "(" or qheredocument or qdoublequotes or
+                    (wordtoken.flags & set([_flags.word.DQUOTE, _flags.word.NOPROCSUB]))):
+                sindex[0] -= 1
+                sindex[0] += 1
+                istring += c
+            else:
+                tindex = sindex[0] + 1
+                node, sindex[0] = _subst._extractprocesssubst(parserobj, string, tindex)
+                parts.append(_ast.node(kind="processsubstitution", command=node,
+                                       pos=(tindex - 2, sindex[0])))
+                istring += string[tindex - 2:sindex[0]]
+        elif c == "~":
+            if (wordtoken.flags & set([_flags.word.NOTILDE, _flags.word.DQUOTE]) or
+                    (sindex[0] > 0 and not (wordtoken.flags & _flags.word.NOTILDE)) or
+                    qdoublequotes or qheredocument):
+                wordtoken.flags.clear()
+                wordtoken.flags.add(_flags.word.ITILDE)
+                sindex[0] += 1
+                istring += c
+            else:
+                stopatcolon = wordtoken.flags & set([_flags.word.ASSIGNRHS,
+                                                     _flags.word.ASSIGNMENT,
+                                                     _flags.word.TILDEEXP])
+                expand = True
+                for i in range(sindex[0], len(string)):
+                    r = string[i]
+                    if r == "/":
+                        break
+                    if r in "\\'\"":
+                        expand = False
+                        break
+                    if stopatcolon and r == ":":
+                        break
+                else:
+                    i += 1
+
+                if i > sindex[0] and expand:
+                    node = _ast.node(kind="tilde", value=string[sindex[0]:i],
+                                     pos=(sindex[0], i))
+                    parts.append(node)
+                istring += string[sindex[0]:i]
+                sindex[0] = i
+        elif c == "$" and len(string) > 1:
+            tindex = sindex[0]
+            node, sindex[0] = _subst._paramexpand(parserobj, string, sindex[0])
+            if node:
+                parts.append(node)
+            istring += string[tindex:sindex[0]]
+        elif c == "`":
+            tindex = sindex[0]
+            if nextchar() == "`":
+                sindex[0] += 1
+                istring += "``"
+            else:
+                x = _subst._stringextract(string, sindex[0], "`")
+                if x == -1:
+                    raise _errors.ParsingError('bad substitution: no closing "`" '
+                                               "in %s" % string)
+                else:
+                    if wordtoken.flags & _flags.word.NOCOMSUB:
+                        pass
+                    else:
+                        sindex[0] = x
+                        word = string[tindex + 1:sindex[0]]
+                        command, ttindex = _subst._recursiveparse(parserobj, word, 0)
+                        _subst._adjustpositions(command, tindex + 1, len(string))
+                        ttindex += 1
+                        sindex[0] += 1
+                        node = _ast.node(kind="commandsubstitution",
+                                         command=command,
+                                         pos=(tindex, sindex[0]))
+                        parts.append(node)
+                        istring += string[tindex:sindex[0]]
+        elif c == "\\":
+            istring += string[sindex[0] + 1:sindex[0] + 2]
+            sindex[0] += 2
+        elif c == '"':
+            sindex[0] += 1
+            continue
+        elif c == "'":
+            if sindex[0] == 0 and string[-1] == "'":
+                return [], string[1:-1]
+            if not qdoublequotes:
+                tindex = sindex[0]
+                close = string.find("'", sindex[0] + 1)
+                if close == -1:
+                    raise _errors.ParsingError("unterminated single quote", string, tindex)
+                istring += string[tindex + 1:close]
+                sindex[0] = close + 1
+            else:
+                istring += c
+                sindex[0] += 1
+        else:
+            istring += string[sindex[0]:sindex[0] + 1]
+            sindex[0] += 1
+
+    if parts:
+        class v(_ast.nodevisitor):
+            def visitnode(self, node):
+                assert node.pos[1] + wordtoken.lexpos <= wordtoken.endlexpos
+                node.pos = (node.pos[0] + wordtoken.lexpos,
+                            node.pos[1] + wordtoken.lexpos)
+        visitor = v()
+        for node in parts:
+            visitor.visit(node)
+
+    return parts, istring
+
+
+_subst._expandwordinternal = _expandwordinternal
 
 BUILD_DIRS = {"node_modules", ".next", "dist", "build", "__pycache__",
               ".pytest_cache", ".mypy_cache", "target", ".gradle", ".cache"}
@@ -146,7 +301,7 @@ def check_destructive(command: str, depth: int = 0) -> tuple[bool, str]:
     try:
         for tree in bashlex.parse(command):
             Visitor().visit(tree)
-    except (bashlex.errors.ParsingError, NotImplementedError, ValueError):
+    except (bashlex.errors.ParsingError, NotImplementedError, ValueError, IndexError, RecursionError):
         if re.search(r"\b(?:git|rm|eval)\b", command):
             return True, "cannot inspect this shell syntax; express the operation as a simpler command"
     return (True, reasons[0]) if reasons else (False, "")
@@ -165,7 +320,15 @@ def extract_command(data: dict) -> str:
     return command if isinstance(command, str) else ""
 
 
+def _timeout_handler(signum, frame):
+    print("BLOCKED: git guard timed out inspecting the command", file=sys.stderr)
+    raise SystemExit(2)
+
+
 def main() -> int:
+    if hasattr(signal, "SIGALRM"):
+        signal.signal(signal.SIGALRM, _timeout_handler)
+        signal.alarm(5)
     try:
         data = json.load(sys.stdin)
         if not isinstance(data, dict):

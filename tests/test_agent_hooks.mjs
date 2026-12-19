@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import gitGuard from '../agents/shared/hooks/opencode/git-guard.js';
 import shapingRipple from '../agents/shared/hooks/opencode/shaping-ripple.js';
+import { runCommand } from '../agents/shared/hooks/opencode/shared-hooks.js';
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 let checks = 0;
@@ -45,7 +46,18 @@ await assert.rejects(
   gitCtx.hooks['execute.before']({ tool: 'shell', input: { command: 'git restore --staged file && git reset --hard' } }),
   /BLOCKED/,
 );
-checks += 5;
+const unclosedStart = Date.now();
+await gitCtx.hooks['execute.before']({ tool: 'bash', input: { command: "git log -S'icb${'" } });
+assert.ok(Date.now() - unclosedStart < 5000, 'git-guard should finish promptly on an unclosed substitution');
+checks += 6;
+
+const timeoutStart = Date.now();
+const timedOutResult = await runCommand('sleep', ['2'], undefined, repo, 100);
+assert.equal(timedOutResult.timedOut, true);
+assert.equal(timedOutResult.status, null);
+assert.match(timedOutResult.stderr, /Hook command timed out after 100ms/);
+assert.ok(Date.now() - timeoutStart < 1500, 'runCommand should kill a timed out process promptly');
+checks += 4;
 
 const directory = mkdtempSync(join(tmpdir(), 'shaping hook '));
 try {

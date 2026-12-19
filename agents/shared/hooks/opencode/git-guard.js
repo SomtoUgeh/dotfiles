@@ -5,7 +5,7 @@ const AGENTS_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GIT_GUARD = fileURLToPath(new URL("../git_guard.py", import.meta.url));
 const SHELL_TOOLS = new Set(["bash", "shell", "exec_command"]);
 
-function inspectCommand(command) {
+async function inspectCommand(command) {
   const payload = JSON.stringify({
     tool: "bash",
     tool_input: {
@@ -13,7 +13,7 @@ function inspectCommand(command) {
     },
   });
 
-  const result = runCommand("uv", ["run", "--script", GIT_GUARD], payload, AGENTS_ROOT);
+  const result = await runCommand("uv", ["run", "--script", GIT_GUARD], payload, AGENTS_ROOT, 15_000);
   if (result.status === 0) {
     return "";
   }
@@ -29,7 +29,7 @@ function commandFromInput(input) {
   return typeof command === "string" ? command : "";
 }
 
-function blockedShellMessage(tool, input) {
+async function blockedShellMessage(tool, input) {
   if (!SHELL_TOOLS.has(tool)) {
     return "";
   }
@@ -44,7 +44,7 @@ export default {
   id: "git-guard",
   async setup(ctx) {
     await ctx.tool.hook("execute.before", async (event) => {
-      const message = blockedShellMessage(event.tool, event.input);
+      const message = await blockedShellMessage(event.tool, event.input);
       if (message) {
         throw new Error(message);
       }
