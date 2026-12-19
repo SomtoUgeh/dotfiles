@@ -1,7 +1,6 @@
-const textDecoder = new TextDecoder();
 const textEncoder = new TextEncoder();
 
-export function runCommand(command, args = [], input, cwd) {
+export async function runCommand(command, args = [], input, cwd, timeoutMs = 15_000) {
   try {
     if (typeof Bun === "undefined") {
       return {
@@ -10,15 +9,46 @@ export function runCommand(command, args = [], input, cwd) {
       };
     }
 
-    const result = Bun.spawnSync([command, ...args], {
+    const proc = Bun.spawn([command, ...args], {
       stdin: input ? textEncoder.encode(input) : undefined,
       cwd,
+      stdout: "ignore",
+      stderr: "pipe",
     });
 
-    return {
-      status: result.exitCode,
-      stderr: result.stderr ? textDecoder.decode(result.stderr).trim() : "",
-    };
+    const stderrPromise = new Response(proc.stderr).text();
+    const completion = Promise.all([proc.exited, stderrPromise]);
+    completion.catch(() => {});
+    stderrPromise.catch(() => {});
+
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => {
+        try {
+          proc.kill("SIGKILL");
+        } catch {}
+        try {
+          proc.stderr?.cancel?.().catch(() => {});
+        } catch {}
+        resolve({
+          status: null,
+          stderr: `Hook command timed out after ${timeoutMs}ms`,
+          timedOut: true,
+        });
+      }, timeoutMs);
+    });
+
+    try {
+      return await Promise.race([
+        completion.then(([exitCode, stderr]) => ({
+          status: exitCode,
+          stderr: stderr.trim(),
+        })),
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (error) {
     return {
       status: null,

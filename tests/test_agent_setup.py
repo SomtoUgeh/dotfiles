@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import tomlkit
@@ -150,6 +151,65 @@ class GuardTests(unittest.TestCase):
         result = subprocess.run([sys.executable, guard.__file__], input="[]", text=True, capture_output=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("invalid hook payload", result.stderr)
+
+    def test_partial_single_quoted_unclosed_substitution_is_literal(self):
+        commands = [
+            "git log -S'icb${'",
+            "git log --oneline -S'icb${' -- apps/api/src | head -20; git status",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                start = time.monotonic()
+                blocked, reason = guard.check_destructive(command)
+                self.assertFalse(blocked, reason)
+                self.assertLess(time.monotonic() - start, 1.0)
+
+    def test_double_quoted_unclosed_substitution_fails_closed(self):
+        start = time.monotonic()
+        self.assertFalse(guard.check_destructive('echo "a${"')[0])
+        self.assertLess(time.monotonic() - start, 1.0)
+        start = time.monotonic()
+        self.assertTrue(guard.check_destructive('git log "a${"')[0])
+        self.assertLess(time.monotonic() - start, 1.0)
+
+    def test_partial_single_quotes_hide_destructive_text(self):
+        self.assertFalse(guard.check_destructive("foo='$(git reset --hard)'")[0])
+        self.assertTrue(guard.check_destructive('foo="$(git reset --hard)"')[0])
+
+    def test_quote_tracking_handles_adjacent_quoted_text(self):
+        self.assertFalse(guard.check_destructive('git log --grep="it\'s fine"')[0])
+        self.assertTrue(guard.check_destructive("x=\"foo'$(git reset --hard)'\"")[0])
+        self.assertTrue(guard.check_destructive("git log --grep=\"a\\\"b'$(git reset --hard)'\"")[0])
+        self.assertTrue(guard.check_destructive("echo 'a'$(git reset --hard)'b'")[0])
+
+    def test_whole_double_quoted_apostrophes_are_benign(self):
+        commands = [
+            'git commit -m "it\'s a fix"',
+            'git commit -m "don\'t touch the cache"',
+            'git stash push -m "it\'s temporary"',
+            'git tag -a v1.0 -m "it\'s alive"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertFalse(guard.check_destructive(command)[0])
+        self.assertTrue(guard.check_destructive("git commit -m \"a'$(git reset --hard)'b\"")[0])
+        self.assertFalse(guard.check_destructive("echo \"a\"'$(git reset --hard)'")[0])
+        self.assertTrue(guard.check_destructive("echo \"a\"$(git reset --hard)'b'")[0])
+
+    def test_whole_double_quoted_apostrophe_does_not_fail_subprocess(self):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": 'git commit -m "it\'s a fix"'}})
+        result = subprocess.run([sys.executable, guard.__file__], input=payload, text=True, capture_output=True, timeout=2)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_trailing_backslash_completes_cleanly(self):
+        self.assertFalse(guard.check_destructive("echo a\\")[0])
+
+    def test_unclosed_substitution_does_not_hang_subprocess(self):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git log -S'icb${'"}})
+        start = time.monotonic()
+        result = subprocess.run([sys.executable, guard.__file__], input=payload, text=True, capture_output=True, timeout=2)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(time.monotonic() - start, 2.0)
 
 
 class RippleTests(unittest.TestCase):

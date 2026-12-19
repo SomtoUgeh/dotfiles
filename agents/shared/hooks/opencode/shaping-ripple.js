@@ -3,14 +3,14 @@ import { fileURLToPath } from "node:url";
 
 const SHAPING_RIPPLE = fileURLToPath(new URL("../../../skills/shaping/shaping-ripple.sh", import.meta.url));
 
-function runShapingRipple(tool, args, directory) {
+async function runShapingRipple(tool, args, directory) {
   const payload = JSON.stringify({
     tool_name: tool,
     tool_input: args,
     cwd: directory,
   });
 
-  const result = runCommand(SHAPING_RIPPLE, [], payload, directory);
+  const result = await runCommand(SHAPING_RIPPLE, [], payload, directory, 5_000);
   if (result.status === 0) {
     return "";
   }
@@ -35,7 +35,7 @@ function shouldInspect(tool, args) {
   return false;
 }
 
-function rippleMessage(tool, args, directory) {
+async function rippleMessage(tool, args, directory) {
   if (!shouldInspect(tool, args)) {
     return "";
   }
@@ -76,7 +76,7 @@ export default {
       if (event.status === "error") {
         return;
       }
-      const message = rippleMessage(event.tool, event.input, directory);
+      const message = await rippleMessage(event.tool, event.input, directory);
       if (!message) {
         return;
       }
