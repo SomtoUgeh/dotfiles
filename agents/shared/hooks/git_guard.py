@@ -67,7 +67,7 @@ def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quot
             return string[sindex[0] + 1]
 
     prev_index = -1
-    in_dquote = bool(qdoublequotes)
+    in_dquote = False
     while True:
         if sindex[0] >= len(string):
             break

@@ -182,6 +182,25 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(guard.check_destructive("git log --grep=\"a\\\"b'$(git reset --hard)'\"")[0])
         self.assertTrue(guard.check_destructive("echo 'a'$(git reset --hard)'b'")[0])
 
+    def test_whole_double_quoted_apostrophes_are_benign(self):
+        commands = [
+            'git commit -m "it\'s a fix"',
+            'git commit -m "don\'t touch the cache"',
+            'git stash push -m "it\'s temporary"',
+            'git tag -a v1.0 -m "it\'s alive"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertFalse(guard.check_destructive(command)[0])
+        self.assertTrue(guard.check_destructive("git commit -m \"a'$(git reset --hard)'b\"")[0])
+        self.assertFalse(guard.check_destructive("echo \"a\"'$(git reset --hard)'")[0])
+        self.assertTrue(guard.check_destructive("echo \"a\"$(git reset --hard)'b'")[0])
+
+    def test_whole_double_quoted_apostrophe_does_not_fail_subprocess(self):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": 'git commit -m "it\'s a fix"'}})
+        result = subprocess.run([sys.executable, guard.__file__], input=payload, text=True, capture_output=True, timeout=2)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_trailing_backslash_completes_cleanly(self):
         self.assertFalse(guard.check_destructive("echo a\\")[0])
 
