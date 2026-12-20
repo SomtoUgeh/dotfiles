@@ -58,22 +58,26 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
 
 ## Threads, subagents, and workflows
 
-- **Subagents in the current thread.** Default to subagents for bounded research,
-  reviews, log or trace parsing, and parallel work whose results return here.
+- **Standalone top-level thread.** Launch independent units of work
+  (PR/feature owners with their own branch or worktree via `workspaceStrategy`,
+  releases/deploys, standalone ops/audits, or cross-machine handoffs) via
+  `t3_thread_launch` in the active topic group with `notifyOnCompletion: true`.
+  Keep an orchestrator root free of nested review or ops `delegate_task`
+  subagents. Use `create_threads` only for a batch sharing one checkout.
+- **Subagents inside a work thread.** Use inside the thread that owns the work
+  for bounded research, independent cross-model adversarial reviews
+  (`isolation: "shared"` on that thread's worktree, zero parent history), log or
+  trace parsing, and parallel slices whose results belong to that thread.
   Use the native tool (`Agent`, `spawn_agent`, `invoke_subagent`, or `task`) when
   the child uses your provider, a model it offers, and no settings beyond yours.
-  Use T3 `delegate_task` for another provider's model, custom options, background
-  runs, extra slots, or `isolation: "worktree"`.
-  Keep one lead reviewer and do dependent work sequentially.
+  Use T3 `delegate_task` (`mode: "async"`) for another provider's model, custom
+  options, background runs, or extra slots. End the turn after spawning async
+  `delegate_task` children so T3 wakes the thread on completion. Keep one lead
+  reviewer and do dependent work sequentially.
 - **Workflow in the current thread.** Use Claude Code's `Workflow` or Antigravity's
   `run_workflow` only when the user or a skill or charter they invoked asks for
   a workflow. If a workflow would help but nobody asked, say so and use
   subagents. Never use a workflow for a single delegated task.
-- **New standalone thread.** Use `t3_thread_launch` or `create_threads` only when
-  the user asks for a new thread or a project charter requires one. Use these
-  for independent work that needs lasting sidebar history, its own branch or
-  worktree, a separate PR lifecycle, or a cross-machine handoff. Parallel work
-  or delegation alone never warrants a new thread.
 
 See [Threads, subagents, and workflows](../skills/RUNTIME_TOOLS.md#threads-subagents-and-workflows).
 

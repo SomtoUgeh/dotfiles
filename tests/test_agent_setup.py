@@ -262,6 +262,10 @@ class SkillTests(unittest.TestCase):
             entry = skill / "SKILL.md"
             entry.write_text("---\nname: example\ndescription: >\n  Valid folded YAML.\n---\n````markdown\n```python\n[Fake](missing.md)\n```\n````\n")
             self.assertTrue(validator.validate_skill(skill)[0])
+            entry.write_text("---\nname: example\ndescription: Good description\n---\n`![what changed](/abs/path.png)` and `` `[fake](missing.md)` ``\n")
+            self.assertTrue(validator.validate_skill(skill)[0])
+            entry.write_text("---\nname: example\ndescription: Good description\n---\n[`/ketchup`](missing.md)\n")
+            self.assertIn("linked local resource", validator.validate_skill(skill)[1])
             entry.write_text("---\nname: example\ndescription: [invalid\n---\n")
             self.assertFalse(validator.validate_skill(skill)[0])
             entry.write_text("---\nname: example\ndescription: Good description\n---\n[Real](missing.md)\n")
