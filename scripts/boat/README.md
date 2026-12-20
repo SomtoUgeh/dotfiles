@@ -161,10 +161,12 @@ Tailscale and accept an ssh connection, and T3 and every command hang: that is a
 broken one. A later resume gets another machine. boat has it up some minutes before the resume, so
 the uptime does not show a resume; the kernel boot id does, and `boat-keep-awake` reads that.
 
-On a cold resume `/home/user` is a temporary mount (`ascii-lazyfs`) for about two minutes; boat then
-swaps the real disk in. `t3-service-launcher` waits for the swap (5 minutes at most) before it starts
-T3. A T3 that starts earlier keeps its working directory and database on the temporary mount for as
-long as it runs, and logs "Server ownership lock ... was deleted or replaced".
+On a cold resume Boat mounts temporary storage (`ascii-lazyfs`) at `/home/user` while it restores
+the disk. This can take longer than five minutes. The T3 launcher checks home and existing SQLite
+files every two seconds, including separate mounts for the database and its write-ahead log. It
+waits if a mount check fails or still shows temporary storage. Starting early can leave the database
+on the retired mount. If startup stalls, check `journalctl -t t3-service-launcher` and Boat's restore
+status. A running launcher does not by itself mean T3 is ready.
 
 Waking: the Mac's `com.julds.autowake` (`~/.local/bin/julds-autowake`, not in this repo) resumes the
 VMs in `~/.config/boat-vms` that stopped in the last 24 hours (`RECENT_H`) at the start of a session:

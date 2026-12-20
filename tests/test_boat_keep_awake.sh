@@ -183,4 +183,34 @@ rm -f "$fixture/waited-in" "$fixture/t3-started"; echo 0 >"$fixture/swap-in"; st
 [ $(( $(date +%s) - started )) -le 1 ] || fail "launcher: waited with no temporary mount"
 [ -s "$fixture/t3-started" ] || fail "launcher: did not start T3 with no temporary mount"
 
+# Accelerate a long restore. Failed/empty checks and a lazy per-file bind after
+# the home swap must also block startup. Stop a broken test from looping forever.
+mkdir -p "$home/.t3/userdata"
+touch "$home/.t3/userdata/statev2.sqlite" "$home/.t3/userdata/statev2.sqlite-wal"
+cat >"$bin/sleep" <<'S'
+#!/bin/sh
+[ "$1" = 2 ] || { kill -TERM "$PPID"; exit 1; }
+n=$(cat "$CASE_DIR/polls")
+[ "$n" -lt 170 ] || { kill -TERM "$PPID"; exit 1; }
+echo $((n + 1)) >"$CASE_DIR/polls"
+S
+cat >"$bin/findmnt" <<'S'
+#!/bin/sh
+for target do :; done
+n=$(cat "$CASE_DIR/polls")
+if [ "$n" -lt 155 ]; then echo ascii-lazyfs; exit 0; fi
+case "$n:$target" in
+  155:"$HOME") exit 1 ;;
+  156:"$HOME") exit 0 ;;
+  157:*/statev2.sqlite|158:*/statev2.sqlite-wal) echo "ascii-lazyfs[/file]" ;;
+  *) echo '/dev/vda1[/home]' ;;
+esac
+S
+chmod +x "$bin/sleep" "$bin/findmnt"
+rm -f "$fixture/t3-started"; echo 0 >"$fixture/polls"
+(cd "$home" && CASE_DIR="$fixture" HOME=$home PATH="$bin:$PATH" bash "$fixture/launcher" >/dev/null)
+[ "$(cat "$fixture/polls")" = 159 ] || fail "launcher: started before storage was confirmed ready"
+[ -s "$fixture/t3-started" ] || fail "launcher: did not start after a long restore"
+grep -q 'Waiting for Boat.*150 checks' "$fixture/log" || fail "launcher: no long-wait diagnostic"
+
 echo "ok"

@@ -190,17 +190,32 @@ put_t3_launcher() {
 #!/usr/bin/env bash
 # Start the T3 service launcher from T3's current activeVersion, not a pinned version.
 #
-# After a boat resume /home/user is a temporary mount (ascii-lazyfs) for about two minutes, while boat
-# downloads the disk. boat then swaps the real disk in and moves the temporary mount aside. A T3 that
-# started before the swap keeps its working directory there, and its database too, for as long as it
-# runs (altschool, 24 Nov 2026). So wait for the swap first, for at most 5 minutes, and wait outside
-# of that mount: a process inside keeps it alive. One function, so bash has read the whole file
-# before the wait and reads nothing from the temporary mount after it.
+# Boat can take longer than five minutes to restore home. Starting early can keep
+# T3's database on the retired mount even after home switches to the real disk.
+# Wait outside home and check the database too: Boat can bind individual open files.
+mount_ready() {
+  local source
+  source=$(findmnt -n -o SOURCE --target "$1" 2>/dev/null) || return 1
+  case "$source" in ''|*ascii-lazyfs*) return 1 ;; esac
+  return 0
+}
+storage_ready() {
+  local file
+  mount_ready "$HOME" || return 1
+  for file in "$HOME"/.t3/userdata/{state,statev2,server-owner}.sqlite{,-wal,-shm,-journal}; do
+    [ -e "$file" ] || continue
+    mount_ready "$file" || return 1
+  done
+}
 main() {
-  cd /
+  cd / || exit 1
   out=$(readlink "/proc/$$/fd/1" 2>/dev/null); err=$(readlink "/proc/$$/fd/2" 2>/dev/null)
-  for _ in $(seq 150); do
-    [ "$(findmnt -n -o SOURCE --target "$HOME" 2>/dev/null)" = ascii-lazyfs ] || break
+  local polls=0
+  until storage_ready; do
+    if (( polls % 30 == 0 )); then
+      logger -t t3-service-launcher "Waiting for Boat to restore home and T3 database mounts ($polls checks so far)" || :
+    fi
+    polls=$((polls + 1))
     sleep 2
   done
   cd "$HOME" || exit 1
@@ -363,6 +378,39 @@ put_boatignore() {
 /.xsession-errors*
 /.zcompdump*
 IGN
+    if [ "$P" = icb ]; then
+      cat <<'ICB_IGNORE'
+# ICB: dependency trees at any depth in ordinary home, project and scratch folders.
+/node_modules/
+/*/node_modules/
+/[a-zA-Z0-9_]*/**/node_modules/
+/.t3/scratch/**/node_modules/
+/.t3/workflows/**/node_modules/
+/.local/share/pnpm/.tools/
+/.config/**/node_modules/
+/.cache/**/node_modules/
+/.scratch/**/node_modules/
+/.worktrees/**/node_modules/
+/.pnpm/
+/code/**/node_modules
+/.local/share/**/node_modules
+/.t3/worktrees/**/node_modules
+/icb*/**/node_modules
+/icb*/**/node_modules/
+/ibt*/**/node_modules
+/ibt*/**/node_modules/
+/.config/.wrangler/logs/
+/node_modules
+/*/node_modules
+/[a-zA-Z0-9_]*/**/node_modules
+/.t3/scratch/**/node_modules
+/.t3/workflows/**/node_modules
+/.config/**/node_modules
+/.cache/**/node_modules
+/.scratch/**/node_modules
+/.worktrees/**/node_modules
+ICB_IGNORE
+    fi
     for p in /code /.t3/worktrees; do
       for d in node_modules dist .next .turbo .wrangler .output .svelte-kit .nuxt .vite coverage playwright-report test-results blob-report e2e/artifacts .venv __pycache__ .gradle app/build android/build target; do
         echo "$p/**/$d/"
@@ -662,7 +710,16 @@ os.replace(tmp.name, path)
 print("== T3: gateway on, executor_v2 and executor_v2_local are command entries")
 PY
 }
-t3_executor_ok() { python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1]))["mcpServers"]["executor_v2"]["transport"]["type"]=="stdio" else 1)' "$HOME/.t3/userdata/settings.json" 2>/dev/null; }
+t3_executor_ok() {
+  node - "$HOME/.t3/userdata/settings.json" "$1" "$HOME/.local/bin/$2" <<'JS'
+const fs = require('node:fs');
+const [file, name, command] = process.argv.slice(2);
+const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+const entry = settings.mcpServers?.[name];
+if (!settings.mcpGatewayEnabled || !entry?.enabled || entry.transport?.type !== 'stdio' || entry.transport.command !== command) process.exit(1);
+fs.accessSync(command, fs.constants.X_OK);
+JS
+}
 
 stage_agents() {
   [ -d "$D/.git" ] || { warn "agents: dotfiles not cloned yet; skipped"; return 0; }
@@ -872,9 +929,10 @@ stage_status() {
   chk "GitHub accepts this VM's key" 'github_ok'
   chk "dotfiles cloned" '[ -d "$D/.git" ]'
   chk "Claude signed in" '[ -s "$HOME/.claude/.credentials.json" ]'
-  chk "Executor for Claude" 'claude mcp get executor_v2 | grep -q Connected'
+  # T3 supplies both tools to its agents. Direct Claude/Codex entries conflict with the shared gateway.
+  chk "Cloud Executor in T3" 't3_executor_ok executor_v2 executor-v2-mcp'
   chk "Executor accepts the token (Executor CLI)" 'EXECUTOR_HOST=https://executor-v2.julds.com EXECUTOR_ACCESS_TOKEN=$(cat "$HOME/.config/executor-v2/cloud.token") timeout 30 node "$HOME/.local/lib/node_modules/executor/bin.mjs" whoami'
-  chk "Executor in T3 (command entry)" 't3_executor_ok'
+  chk "Mac Executor in T3" 't3_executor_ok executor_v2_local executor-v2-mac-mcp'
   chk "Aside CLI signed in, using the Mac" 'aside_signed_in && "$HOME/.local/bin/aside" host status | grep -q "^$ASIDE_MAC_HOST"'
   chk "repos cloned" 'for l in "${REPOS[@]}"; do [ -d "$HOME/${l%%|*}/.git" ] || exit 1; done'
   chk "boat-check key" '[ "$BOAT_CHECK" = 0 ] || [ -s "$HOME/.config/boat-check/key" ]'

@@ -47,3 +47,10 @@ fi
 command -v bat >/dev/null && alias cat='bat'
 
 [[ -r "$HOME/.zshrc.private" ]] && source "$HOME/.zshrc.private"
+
+# Hermes Agent command
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/user/.local/bin:$PATH"
