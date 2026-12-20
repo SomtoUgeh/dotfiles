@@ -74,23 +74,46 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 
 - **Cross-model review integrity.** A work thread spawns its own cross-model
   reviewer via `delegate_task` (`mode: "async"`, `isolation: "shared"`) and
-  returns the reviewer `taskId` and verbatim verdict. An orchestrator verifies
-  the verdict directly with `t3_thread_read` on the child thread rather than
-  trusting a self-report. If a runtime omits `delegate_task`, fall back to a
-  separate top-level review thread via `t3_thread_launch` (`existing_worktree`).
+  returns both child `taskId` and `childThreadId` (or remote environment and
+  thread) plus the verbatim verdict. An orchestrator verifies the verdict
+  directly with `t3_thread_read` on the child thread rather than trusting a
+  self-report. If a runtime omits `delegate_task`, fall back to a separate
+  top-level review thread via `t3_thread_launch` (`existing_worktree`).
 - **OpenCode bridge.** OpenCode sessions access `t3-code` MCP dynamically
   inside `execute` by calling `search({ query: "delegate_task" })` and then
   invoking `tools["t3-code-<hash>"].delegate_task` (or sibling T3 tools).
-- **Async wakeup and auto-settle.** After spawning async `delegate_task`
-  children, end the turn instead of polling; T3 holds the parent thread in
-  `status: "waiting"` (`settled: false`, `pendingBackgroundTasks` populated)
-  and wakes it on completion. Omitting `delegatedFrom` on `t3_thread_launch`
-  keeps `notifyOnCompletion: true` active while showing the thread in the
-  sidebar. Completed agent-created threads without human opens or messages
-  (`untouchedAutomated`) auto-settle into `Settled` once idle with no running
-  turn, pending child, or active `watch_pull_request`; threads with human
-  interaction stay visible until settled, and sending a new turn flips any
-  settled thread back to `settled: false`.
+- **Async `delegate_task` wakeup and multi-turn follow-up.** After spawning
+  async `delegate_task` children, end the turn instead of polling; T3 holds the
+  parent thread in `status: "waiting"` (`settled: false`,
+  `pendingBackgroundTasks` populated) and wakes it on completion. Sending
+  `t3_thread_send` to a finished `app_owned` `delegate_task` child thread
+  allocates a new durable `delegatedTaskId` with `completionWake: "always"`
+  that survives restarts and wakes the parent on errors and pending questions.
+- **Standalone `t3_thread_launch` supervision.** `notifyOnCompletion: true` is
+  run-1-only, best-effort, and in-memory (dropped on server restart). Follow-up
+  `t3_thread_send` runs have no completion watcher, and `t3_thread_wait` caps
+  at 45 seconds without registering a callback for standalone threads. Pair
+  mandatory worker `t3_thread_send` (`mode: "auto"`) exit reports with short
+  orchestrator turns (no lingering background shells or Antigravity native
+  `schedule(...)` timers, which keep the T3 run active and queue all inbound
+  messages) and a bound T3 `schedule_task` reconciler (`sendMode: "queue"`,
+  calling `t3_thread_list` and `t3_queue(action: "list")` first, and
+  `t3_thread_read` only on changed, terminal, or pending-input threads).
+- **Queueing cautions.** `t3_thread_send` `mode: "auto"` degrades to
+  `queue_after_active` when the target lacks a running provider turn or active
+  steering, hits the 5-minute queue-age or same-sender guard, or hits sticky
+  `queueHeld: true` after errors or interrupts. `t3_queue` supports `list`,
+  `read`, `edit`, `cancel`, `reorder`, and `promote_to_steer`, but no `resume`.
+- **Auto-settle and PR watch behavior.** Omitting `delegatedFrom` on
+  `t3_thread_launch` keeps `notifyOnCompletion: true` active while showing the
+  thread in the sidebar. `untouchedAutomated` is search-ranking metadata only,
+  not an auto-settle rule. Standalone `t3_thread_launch` threads without
+  `delegatedFrom` do not auto-settle immediately on idle; immediate auto-settle
+  applies only to `isDelegatedAppThread` (`subagent` or `delegatedFrom != null`)
+  and `latestRunQuiet` scheduled runs. PR-linked threads settle on merge or
+  close (`sidebarAutoSettleOnMerge`), idle threads follow
+  `sidebarAutoSettleAfterDays`, `watch_pull_request` survives pushes, and
+  `t3_thread_send` clears any settlement override.
 
 ## Browser verification
 
