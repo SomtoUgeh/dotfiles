@@ -93,10 +93,11 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
   allocates a new durable `delegatedTaskId` with `completionWake: "always"`
   that survives restarts and wakes the parent on errors and pending questions.
 - **Standalone `t3_thread_launch` supervision.** `notifyOnCompletion: true`
-  requires a `message` on launch, covers run 1 plus the delegate and background
-  follow-up runs it starts (not later `t3_thread_send` turns), ends after 24
-  hours with no notice, and lives in memory (dropped on caller archive or
-  server restart). Follow-up `t3_thread_send` runs have no completion watcher.
+  requires a `message` on launch. It covers run 1 plus the delegate and
+  background follow-up runs it starts, not later `t3_thread_send` turns. It
+  ends after 24 hours with no notice. It lives in memory and is dropped on
+  caller archive or server restart. Follow-up `t3_thread_send` runs have no
+  completion watcher.
   `t3_thread_wait` caps at 45 seconds and returns `next` only for a
   `delegate_task` child of the caller. Pair mandatory worker `t3_thread_send`
   (`mode: "auto"`) exit reports with short orchestrator turns (no lingering
@@ -104,15 +105,19 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
   the T3 run active and queue all inbound messages) and a bound T3
   `schedule_task` reconciler (`sendMode: "queue"`, calling `t3_thread_list` and
   `t3_queue(action: "list")` first, and `t3_thread_read` only on changed,
-  terminal, or pending-input threads). A tick is skipped while the earlier tick
-  is queued or held, so a tick is not proof of liveness after a restart.
-  `t3_thread_list` omits threads that carry `delegatedFrom`, so the reconciler
-  keeps its own thread IDs in the trail store and reads by ID.
-- **Queueing cautions.** `t3_thread_send` `mode: "auto"` degrades to
-  `queue_after_active` when the target lacks a running provider turn or active
-  steering, or hits the 5-minute queue-age or same-sender guard. A queued run
-  carries `queueHeld: true` when the latest run failed with an error class other
-  than `validation_error` on the same provider as the queued run, when worktree
+  terminal, missing, or pending-input threads). A tick is skipped while the
+  earlier tick is queued or held, so a tick is not proof of liveness after a
+  restart. `t3_thread_list` omits threads that carry `delegatedFrom`, so the
+  reconciler keeps its own thread IDs in the trail store and reads by ID.
+- **Queueing cautions.** `t3_thread_send` `mode: "auto"` starts a new run at
+  once on an idle target, even with a held queue, ahead of the held messages.
+  An `auto` steer becomes `queue_after_active` when the target run reached its
+  stop, is preparing or starting, has no running provider turn such as a run in
+  waiting, has a held queued run or pending approval or question, hits the
+  5-minute queue-age or same-sender guard, or the provider cannot steer but
+  supports queued messages. A queued run carries `queueHeld: true` when the
+  latest run failed with an error class other than `validation_error` on the
+  same provider as the queued run, when worktree
   setup failed or the provider instance is disabled, when a replaced provider
   session still runs background work, on a thread stop, or on server startup or
   shutdown (every queued run, except buffered provider notifications). A new
