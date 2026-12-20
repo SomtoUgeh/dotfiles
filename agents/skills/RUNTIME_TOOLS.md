@@ -9,7 +9,7 @@ a reason to stop work when the fallback can complete it.
 | --- | --- | --- | --- | --- |
 | Ask a necessary question | `AskUserQuestion` | `request_user_input_async`, or `request_user_input` in its supported mode | `question` | Ask concisely in chat; continue independent work |
 | Track progress | `TodoWrite` | `update_plan` when exposed | `todowrite` / `todoread` | Maintain a short in-context checklist; no unsolicited file |
-| Launch a worker (Antigravity uses `invoke_subagent`) | `Agent` | `spawn_agent` / collaboration tools | `task` | See [Threads, subagents, and workflows](#threads-subagents-and-workflows). Work locally; disclose when independence could not be provided |
+| Launch a worker (Antigravity uses `invoke_subagent`) | `Agent` | `spawn_agent` / collaboration tools | `subagent` | See [Threads, subagents, and workflows](#threads-subagents-and-workflows). Work locally; disclose when independence could not be provided |
 | Read a skill | `Skill` or `/skill-name` | `$skill-name` or skill loader | `skill` | Read the discovered `SKILL.md` and resolve references from its real directory |
 | Read official web docs | `WebFetch` / search tools | Docs MCP / web tools | `webfetch` / search tools | Use an available read-only HTTP client; report inaccessible sources |
 | Interact with a browser | Available browser tool/CLI | Native browser or installed browser tool | Available browser tool/CLI | See [Browser verification](#browser-verification); otherwise report the specific unverified interaction |
@@ -46,7 +46,7 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 | Scope | Tools | When to use | When not to use | Context and isolation |
 | --- | --- | --- | --- | --- |
 | Standalone top-level thread | T3 Code `t3_thread_launch` or `create_threads` | Independent work with its own history, branch/worktree, PR lifecycle, release/deploy, standalone ops/audit, or cross-machine handoff | Short helper lookups or in-thread adversarial reviews | Visible sidebar history. `workspaceStrategy` creates an isolated branch/worktree. Keeps orchestrator roots free of nested subagents. |
-| Subagent inside a work thread | Claude Code `Agent`, Codex `spawn_agent`, OpenCode `task`, Antigravity `invoke_subagent`, T3 Code `delegate_task` | Bounded research, independent cross-model adversarial reviews (`isolation: "shared"`, zero parent history), log/trace parsing, parallel slices owned by that thread | Top-level feature/PR ownership, deploys, or root-nested review/ops subagents on an orchestrator | Results return to the owning work thread. Async `delegate_task` wakes the parent when done. |
+| Subagent inside a work thread | Claude Code `Agent`, Codex `spawn_agent`, OpenCode `subagent`, Antigravity `invoke_subagent`, T3 Code `delegate_task` | Bounded research, independent cross-model adversarial reviews (`isolation: "shared"`, zero parent history), log/trace parsing, parallel slices owned by that thread | Top-level feature/PR ownership, deploys, or root-nested review/ops subagents on an orchestrator | Results return to the owning work thread. Async `delegate_task` wakes the parent when done. |
 | Workflow in current thread | Claude Code `Workflow`, Antigravity `run_workflow` | Only when the user or a skill or charter they invoked requests a workflow | Ordinary coding or a single delegated task | Stages exchange outputs within this thread. |
 
 - **Standalone top-level threads.** Launch independent units of work via

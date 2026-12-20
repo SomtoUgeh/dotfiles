@@ -68,7 +68,7 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   for bounded research, independent cross-model adversarial reviews
   (`isolation: "shared"` on that thread's worktree, zero parent history), log or
   trace parsing, and parallel slices whose results belong to that thread.
-  Use the native tool (`Agent`, `spawn_agent`, `invoke_subagent`, or `task`) when
+  Use the native tool (`Agent`, `spawn_agent`, `invoke_subagent`, or `subagent`) when
   the child uses your provider, a model it offers, and no settings beyond yours.
   Use T3 `delegate_task` (`mode: "async"`) for another provider's model, custom
   options, background runs, or extra slots. End the turn after spawning async
