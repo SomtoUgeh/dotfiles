@@ -12,6 +12,7 @@ from pathlib import Path
 
 NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")
 LOCAL_LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+INLINE_CODE_PATTERN = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 
 def valid_skill_name(name):
@@ -58,7 +59,8 @@ def _local_markdown_targets(content):
         if fence_marker is not None:
             continue
 
-        for raw_target in LOCAL_LINK_PATTERN.findall(line):
+        cleaned_line = INLINE_CODE_PATTERN.sub("", line)
+        for raw_target in LOCAL_LINK_PATTERN.findall(cleaned_line):
             target = raw_target.strip()
             if target.startswith("<") and ">" in target:
                 target = target[1:target.index(">")]
