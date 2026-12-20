@@ -45,24 +45,45 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 
 | Scope | Tools | When to use | When not to use | Context and isolation |
 | --- | --- | --- | --- | --- |
-| Subagent in current thread | Claude Code `Agent`, Codex `spawn_agent`, OpenCode `task`, Antigravity `invoke_subagent`, T3 Code `delegate_task` | Bounded research, reviews, log or trace parsing, parallel tasks | Work that needs its own sidebar history | Results return here. T3 can isolate a worker in a worktree. |
+| Standalone top-level thread | T3 Code `t3_thread_launch` or `create_threads` | Independent work with its own history, branch/worktree, PR lifecycle, release/deploy, standalone ops/audit, or cross-machine handoff | Short helper lookups or in-thread adversarial reviews | Visible sidebar history. `workspaceStrategy` creates an isolated branch/worktree. Keeps orchestrator roots free of nested subagents. |
+| Subagent inside a work thread | Claude Code `Agent`, Codex `spawn_agent`, OpenCode `task`, Antigravity `invoke_subagent`, T3 Code `delegate_task` | Bounded research, independent cross-model adversarial reviews (`isolation: "shared"`, zero parent history), log/trace parsing, parallel slices owned by that thread | Top-level feature/PR ownership, deploys, or root-nested review/ops subagents on an orchestrator | Results return to the owning work thread. Async `delegate_task` wakes the parent when done. |
 | Workflow in current thread | Claude Code `Workflow`, Antigravity `run_workflow` | Only when the user or a skill or charter they invoked requests a workflow | Ordinary coding or a single delegated task | Stages exchange outputs within this thread. |
-| New standalone top-level thread | T3 Code `t3_thread_launch` or `create_threads` | Independent work with its own history, branch, PR lifecycle, or machine handoff | Parallelism or delegation alone | Each thread has visible sidebar history. Threads can share a checkout. |
 
-- **Subagents.** Use the native tool when the child uses your provider, a model
-  it offers, and no settings beyond yours. Use T3 `delegate_task` for another
-  provider's model, custom `target.options`, background execution, extra slots,
-  or `isolation: "worktree"`.
+- **Standalone top-level threads.** Launch independent units of work via
+  `t3_thread_launch` in the active topic group with `notifyOnCompletion: true`
+  and a self-contained brief. Set `workspaceStrategy` for branch and worktree
+  selection; never create thread worktrees in the shell. Allow one writer per
+  worktree. Use `create_threads` only for a batch sharing one checkout. Keep
+  orchestrator roots free of nested review or ops `delegate_task` subagents,
+  and refer to launched threads by their verbatim `link`.
+- **Subagents inside a work thread.** Use inside the thread that owns the
+  work. Use the native tool when the child uses your provider, a model it
+  offers, and no settings beyond yours. Use T3 `delegate_task` (`mode: "async"`)
+  for another provider's model, custom `target.options`, background execution,
+  or extra slots. For adversarial code review, run `delegate_task` with
+  `isolation: "shared"` on the owning thread's worktree (zero parent history),
+  keep one lead reviewer, and do dependent work sequentially.
 - **Workflows.** Keep the workflow in this thread. If a workflow would help
   but nobody asked, say so and use subagents. Never use a workflow for a
   single delegated task.
-- **Standalone threads.** Launch only on a user request for a new thread or a
-  charter requirement. Give each thread a self-contained brief. Use
-  `t3_thread_launch` for one thread or to target a separate branch, worktree,
-  or machine. Set `workspaceStrategy` for branch and worktree selection. Never
-  create thread worktrees in the shell. Use `create_threads` for a batch in
-  the same checkout. Allow one writer per worktree. Add threads to the active
-  topic group when applicable and refer to each by its verbatim `link`.
+
+### T3 Code runtime mechanics
+
+- **Cross-model review integrity.** A work thread spawns its own cross-model
+  reviewer via `delegate_task` (`mode: "async"`, `isolation: "shared"`) and
+  returns the reviewer `taskId` and verbatim verdict. An orchestrator verifies
+  the verdict directly with `t3_thread_read` on the child thread rather than
+  trusting a self-report. If a runtime omits `delegate_task`, fall back to a
+  separate top-level review thread via `t3_thread_launch` (`existing_worktree`).
+- **OpenCode bridge.** OpenCode sessions access `t3-code` MCP dynamically
+  inside `execute` by calling `search({ query: "delegate_task" })` and then
+  invoking `tools["t3-code-<hash>"].delegate_task` (or sibling T3 tools).
+- **Async wakeup and auto-settle.** After spawning async `delegate_task`
+  children, end the turn instead of polling; T3 holds the parent thread in
+  `status: "waiting"` (`settled: false`, `pendingBackgroundTasks` populated)
+  and wakes it on completion. Agent-created top-level threads auto-settle
+  once idle with no running turn, pending child, or active `watch_pull_request`;
+  sending a new turn flips them back to `settled: false`.
 
 ## Browser verification
 
