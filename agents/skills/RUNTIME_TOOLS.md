@@ -51,14 +51,17 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 
 - **Standalone top-level threads.** Launch independent units of work via
   `t3_thread_launch` in the active topic group with `notifyOnCompletion: true`
-  and a self-contained brief. Omit `delegatedFrom` on `t3_thread_launch` so T3
-  auto-groups the thread top-level in the sidebar (passing `delegatedFrom` hides
-  it under the launcher's Lineage panel and skips auto-grouping). Set
-  `workspaceStrategy` for branch and worktree selection; never create thread
-  worktrees in the shell. Allow one writer per worktree. Use `create_threads`
-  only for a batch sharing one checkout. Keep orchestrator roots free of nested
-  review or ops `delegate_task` subagents, and refer to launched threads by
-  their verbatim `link`.
+  and a self-contained brief. Never pass `delegatedFrom` on `t3_thread_launch`.
+  The server stores it when the launcher has a link origin, which the ICB
+  orchestrator has. A stored value hides the thread from the sidebar, search,
+  and `t3_thread_list`, and settles it at once. It does not skip the group join
+  on a local launch; only the forwarded remote path skips grouping. Omitting
+  it keeps the thread visible and lets T3 group it in the caller's sidebar
+  group. Set `workspaceStrategy` for branch and worktree selection; never
+  create thread worktrees in the shell. Allow one writer per worktree. Use
+  `create_threads` only for a batch sharing one checkout. Keep orchestrator
+  roots free of nested review or ops `delegate_task` subagents, and refer to
+  launched threads by their verbatim `link`.
 - **Subagents inside a work thread.** Use inside the thread that owns the
   work. Use the native tool when the child uses your provider, a model it
   offers, and no settings beyond yours. Use T3 `delegate_task` (`mode: "async"`)
@@ -89,31 +92,47 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
   `t3_thread_send` to a finished `app_owned` `delegate_task` child thread
   allocates a new durable `delegatedTaskId` with `completionWake: "always"`
   that survives restarts and wakes the parent on errors and pending questions.
-- **Standalone `t3_thread_launch` supervision.** `notifyOnCompletion: true` is
-  run-1-only, best-effort, and in-memory (dropped on server restart). Follow-up
-  `t3_thread_send` runs have no completion watcher, and `t3_thread_wait` caps
-  at 45 seconds without registering a callback for standalone threads. Pair
-  mandatory worker `t3_thread_send` (`mode: "auto"`) exit reports with short
-  orchestrator turns (no lingering background shells or Antigravity native
-  `schedule(...)` timers, which keep the T3 run active and queue all inbound
-  messages) and a bound T3 `schedule_task` reconciler (`sendMode: "queue"`,
-  calling `t3_thread_list` and `t3_queue(action: "list")` first, and
-  `t3_thread_read` only on changed, terminal, or pending-input threads).
+- **Standalone `t3_thread_launch` supervision.** `notifyOnCompletion: true`
+  requires a `message` on launch, covers run 1 plus the delegate and background
+  follow-up runs it starts (not later `t3_thread_send` turns), ends after 24
+  hours with no notice, and lives in memory (dropped on caller archive or
+  server restart). Follow-up `t3_thread_send` runs have no completion watcher.
+  `t3_thread_wait` caps at 45 seconds and returns `next` only for a
+  `delegate_task` child of the caller. Pair mandatory worker `t3_thread_send`
+  (`mode: "auto"`) exit reports with short orchestrator turns (no lingering
+  background shells or Antigravity native `schedule(...)` timers, which keep
+  the T3 run active and queue all inbound messages) and a bound T3
+  `schedule_task` reconciler (`sendMode: "queue"`, calling `t3_thread_list` and
+  `t3_queue(action: "list")` first, and `t3_thread_read` only on changed,
+  terminal, or pending-input threads). A tick is skipped while the earlier tick
+  is queued or held, so a tick is not proof of liveness after a restart.
+  `t3_thread_list` omits threads that carry `delegatedFrom`, so the reconciler
+  keeps its own thread IDs in the trail store and reads by ID.
 - **Queueing cautions.** `t3_thread_send` `mode: "auto"` degrades to
   `queue_after_active` when the target lacks a running provider turn or active
-  steering, hits the 5-minute queue-age or same-sender guard, or hits sticky
-  `queueHeld: true` after errors or interrupts. `t3_queue` supports `list`,
-  `read`, `edit`, `cancel`, `reorder`, and `promote_to_steer`, but no `resume`.
+  steering, or hits the 5-minute queue-age or same-sender guard. A queued run
+  carries `queueHeld: true` after a failed latest run (except `validation_error`
+  on the same provider), a worktree setup failure or disabled provider, a
+  replaced provider session still running background work, a thread stop, or
+  server startup or shutdown (every queued run, except buffered provider
+  notifications). A new message queued behind a held run is held too. A
+  completed run with no completed interrupt request releases held runs from
+  agents, the server, and scheduled tasks, but not held runs from a person.
+  Only a person's web or mobile message, or the server commands `queue.resume`
+  and `queued-run.start`, releases held runs from a person. The MCP `t3_queue`
+  tool has no resume; it supports `list`, `read`, `edit`, `cancel`, `reorder`,
+  and `promote_to_steer`.
 - **Auto-settle and PR watch behavior.** Omitting `delegatedFrom` on
-  `t3_thread_launch` keeps `notifyOnCompletion: true` active while showing the
-  thread in the sidebar. `untouchedAutomated` is search-ranking metadata only,
-  not an auto-settle rule. Standalone `t3_thread_launch` threads without
-  `delegatedFrom` do not auto-settle immediately on idle; immediate auto-settle
-  applies only to `isDelegatedAppThread` (`subagent` or `delegatedFrom != null`)
-  and `latestRunQuiet` scheduled runs. PR-linked threads settle on merge or
-  close (`sidebarAutoSettleOnMerge`), idle threads follow
-  `sidebarAutoSettleAfterDays`, `watch_pull_request` survives pushes, and
-  `t3_thread_send` clears any settlement override.
+  `t3_thread_launch` keeps the thread visible and `notifyOnCompletion: true`
+  active. A stored `delegatedFrom` settles the thread at once.
+  `untouchedAutomated` is search-ranking metadata only, not an auto-settle rule.
+  Standalone `t3_thread_launch` threads without `delegatedFrom` do not
+  auto-settle immediately on idle; immediate auto-settle applies only to
+  `isDelegatedAppThread` (`subagent` or `delegatedFrom != null`) and
+  `latestRunQuiet` scheduled runs. PR-linked threads settle on merge or close
+  (`sidebarAutoSettleOnMerge`), idle threads follow `sidebarAutoSettleAfterDays`,
+  `watch_pull_request` survives pushes, and `t3_thread_send` clears any
+  settlement override.
 
 ## Browser verification
 
