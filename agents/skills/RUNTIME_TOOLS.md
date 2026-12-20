@@ -111,17 +111,18 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 - **Queueing cautions.** `t3_thread_send` `mode: "auto"` degrades to
   `queue_after_active` when the target lacks a running provider turn or active
   steering, or hits the 5-minute queue-age or same-sender guard. A queued run
-  carries `queueHeld: true` after a failed latest run (except `validation_error`
-  on the same provider), a worktree setup failure or disabled provider, a
-  replaced provider session still running background work, a thread stop, or
-  server startup or shutdown (every queued run, except buffered provider
-  notifications). A new message queued behind a held run is held too. A
-  completed run with no completed interrupt request releases held runs from
-  agents, the server, and scheduled tasks, but not held runs from a person.
-  Only a person's web or mobile message, or the server commands `queue.resume`
-  and `queued-run.start`, releases held runs from a person. The MCP `t3_queue`
-  tool has no resume; it supports `list`, `read`, `edit`, `cancel`, `reorder`,
-  and `promote_to_steer`.
+  carries `queueHeld: true` when the latest run failed with an error class other
+  than `validation_error` on the same provider as the queued run, when worktree
+  setup failed or the provider instance is disabled, when a replaced provider
+  session still runs background work, on a thread stop, or on server startup or
+  shutdown (every queued run, except buffered provider notifications). A new
+  message that queues behind an active run while a held run exists is held too.
+  A completed run with no completed interrupt request releases held runs from
+  agents, the server, and scheduled tasks, but not held runs from a person. A
+  person's web or mobile message releases all held runs. The server commands
+  `queue.resume` and `queued-run.start` release held runs. A retry of the latest
+  run also clears held queue entries. The MCP `t3_queue` tool has no resume; it
+  supports `list`, `read`, `edit`, `cancel`, `reorder`, and `promote_to_steer`.
 - **Auto-settle and PR watch behavior.** Omitting `delegatedFrom` on
   `t3_thread_launch` keeps the thread visible and `notifyOnCompletion: true`
   active. A stored `delegatedFrom` settles the thread at once.
