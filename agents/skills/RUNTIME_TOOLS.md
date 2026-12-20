@@ -51,11 +51,14 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 
 - **Standalone top-level threads.** Launch independent units of work via
   `t3_thread_launch` in the active topic group with `notifyOnCompletion: true`
-  and a self-contained brief. Set `workspaceStrategy` for branch and worktree
-  selection; never create thread worktrees in the shell. Allow one writer per
-  worktree. Use `create_threads` only for a batch sharing one checkout. Keep
-  orchestrator roots free of nested review or ops `delegate_task` subagents,
-  and refer to launched threads by their verbatim `link`.
+  and a self-contained brief. Omit `delegatedFrom` on `t3_thread_launch` so T3
+  auto-groups the thread top-level in the sidebar (passing `delegatedFrom` hides
+  it under the launcher's Lineage panel and skips auto-grouping). Set
+  `workspaceStrategy` for branch and worktree selection; never create thread
+  worktrees in the shell. Allow one writer per worktree. Use `create_threads`
+  only for a batch sharing one checkout. Keep orchestrator roots free of nested
+  review or ops `delegate_task` subagents, and refer to launched threads by
+  their verbatim `link`.
 - **Subagents inside a work thread.** Use inside the thread that owns the
   work. Use the native tool when the child uses your provider, a model it
   offers, and no settings beyond yours. Use T3 `delegate_task` (`mode: "async"`)
@@ -81,9 +84,13 @@ orchestration charters (such as `CHARTER.md`) override these defaults.
 - **Async wakeup and auto-settle.** After spawning async `delegate_task`
   children, end the turn instead of polling; T3 holds the parent thread in
   `status: "waiting"` (`settled: false`, `pendingBackgroundTasks` populated)
-  and wakes it on completion. Agent-created top-level threads auto-settle
-  once idle with no running turn, pending child, or active `watch_pull_request`;
-  sending a new turn flips them back to `settled: false`.
+  and wakes it on completion. Omitting `delegatedFrom` on `t3_thread_launch`
+  keeps `notifyOnCompletion: true` active while showing the thread in the
+  sidebar. Completed agent-created threads without human opens or messages
+  (`untouchedAutomated`) auto-settle into `Settled` once idle with no running
+  turn, pending child, or active `watch_pull_request`; threads with human
+  interaction stay visible until settled, and sending a new turn flips any
+  settled thread back to `settled: false`.
 
 ## Browser verification
 
