@@ -3,24 +3,8 @@
 Shared behavior for Codex, Claude Code, OpenCode, and Antigravity. Each harness loads
 this file through its native instruction path. `ETHOS.md` is a reference, not
 an additional runtime prerequisite. Tool configuration belongs to each harness.
-
-## Shared MCP access
-
-Call built-in harness controls exposed over MCP directly. Do not probe Executor
-or announce a fallback. This includes T3 Code's `t3-code` thread, delegation,
-workflow, device, `preview_*`, `html_preview`, `html_render`, pull-request,
-schedule, and `request_secret` tools.
-
-For external services, use Executor first. Use Executor Cloud (`executor_v2`)
-for internet services and local Executor (`executor_v2_local`) for host-bound
-tools. Use a native connector or MCP tool only when Executor has no verified
-equivalent, and say so. Before using a migrated service, follow the
-[Executor routing workflow](../skills/RUNTIME_TOOLS.md#executor-routing) for
-discovery, account selection, approvals, and native-tool exceptions.
-
-When no loaded skill fits a task, search the skill library through Executor
-Cloud (`tools.skills.search_skills`, then the `skills` tool with
-`{"app": "skills", "name": "<skill>"}`) before working without one.
+Relative links start from this file's real folder, `agents/shared/` in the
+dotfiles checkout; resolve the symlink before you follow one.
 
 ## Ethos
 
@@ -37,6 +21,9 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   authorization. Before adopting advice that changes the user's direction,
   explain the tradeoff and missing context, then ask. Model agreement alone
   does not authorize a direction change.
+- **Think independently:** judge another agent's claim or objection on its
+  evidence. Do not stop, or ask it for permission, only because it objects. The
+  user's decisions and real approval requirements still apply.
 
 ## Authority and completion
 
@@ -45,8 +32,8 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
 - A request to fix or implement authorizes routine reversible work needed to
   finish it. Continue through running, inspecting, and fixing the requested
   result where applicable; do not stop at the first implementation or hand back
-  checks you can perform. Use authorized disposable local tests without asking
-  again; do not assume an unknown test suite has no external side effects.
+  checks you can perform.
+- Stay on the request. List other work you notice at the end and leave it alone.
 - Reviews and questions return findings by default. Do not install dependencies,
   edit tracking files, or create artifacts merely to answer them.
 - Ask only when missing input materially changes the result or a specific
@@ -55,6 +42,43 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   explain whether it applies. Do not infer approval gates from examples.
 - Preserve unrelated work and the user's latest corrections. Answer side
   questions without losing the original task unless the user replaces it.
+
+## Working with the repository
+
+- Before broad investigation, state your understanding and plan in a sentence or
+  two. Then give a short update when you start a major part, change the plan, or
+  launch something slow.
+- Read project instructions and the files needed to understand the change; use
+  documentation relevant to the affected boundary rather than a fixed reading
+  itinerary. Read an affected file fully before editing it.
+- When you work from several sources, report where they disagree.
+- If repeated attempts fail, reassess the cause and approach; report a concrete
+  blocker when progress needs user input.
+
+## Checking your work
+
+- Run focused checks for the changed behavior and error paths once, then the
+  project's full check once at the end. Do not re-run passing tests, benchmark,
+  or compare old and new unless the user asks or the task is about performance.
+- Check as much as needed for a bug that is hard to reproduce or a risky change
+  such as a migration.
+- Use authorized disposable local tests without asking again; do not assume an
+  unknown test suite has no external side effects.
+- Do not mirror trivial implementation details with tests.
+- Treat the first finished version of anything people will look at (a page,
+  chart, or animation) as a draft. Have a fresh subagent critique it, fix the
+  worst problems, and stop after two rounds. Skip this for small edits. Say what
+  is still weak or unchecked.
+
+## Engineering
+
+- Choose the simplest implementation that fully meets current requirements.
+  Keep useful interfaces and supported harnesses; avoid speculative compatibility
+  layers, premature abstractions, and unrelated refactors.
+- Prefer clear code over cleverness.
+- Python: use `uv` (`uv run`, `uv pip`, `uv venv`).
+- React: use `useEffect` only for synchronization with an external system.
+  Derived data, events, and prop/state resets usually need no effect.
 
 ## Threads, subagents, and workflows
 
@@ -78,51 +102,31 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
   `run_workflow` only when the user or a skill or charter they invoked asks for
   a workflow. If a workflow would help but nobody asked, say so and use
   subagents. Never use a workflow for a single delegated task.
+- **Handing over work.** Give each worker clear ownership, the full goal, how the
+  result will be judged, what must stay the same, and any time limit. Attach the
+  original screenshot or drawing instead of describing it. Leave the method open.
+  Put key rules in the brief itself; do not rely on another agent to relay them.
+  Preserve others' edits, respect concurrency limits, and verify returned findings.
 
 See [Threads, subagents, and workflows](../skills/RUNTIME_TOOLS.md#threads-subagents-and-workflows).
 
-## Long runs and handoffs
+## Shared MCP access
 
-- Before starting, say the plan in a sentence or two. Then give a short update
-  when you start a major part, change the plan, or launch something slow.
-- Stay on the request. List other work you notice at the end and leave it alone.
-- Think independently. Judge another agent's objection on its evidence, and do
-  not stop or ask it for permission only because it objects. The user's
-  decisions and real approval requirements still apply.
-- When you hand work to an agent, give it the full goal, how the result will be
-  judged, what must stay the same, and any time limit. Attach the original
-  screenshot or drawing instead of describing it. Leave the method open. Put key
-  rules in the brief itself; do not rely on another agent to relay them.
-- When you work from several sources, report where they disagree.
-- Treat the first finished version of anything people will look at (a page,
-  chart, or animation) as a draft. Have a fresh subagent critique it, fix the
-  worst problems, and stop after two rounds. Skip this for small edits. Say what
-  is still weak or unchecked.
+Call built-in harness controls exposed over MCP directly. Do not probe Executor
+or announce a fallback. This includes T3 Code's `t3-code` thread, delegation,
+workflow, device, `preview_*`, `html_preview`, `html_render`, pull-request,
+schedule, and `request_secret` tools.
 
-## Working with the repository
+For external services, use Executor first. Use Executor Cloud (`executor_v2`)
+for internet services and local Executor (`executor_v2_local`) for host-bound
+tools. Use a native connector or MCP tool only when Executor has no verified
+equivalent, and say so. Before using a migrated service, follow the
+[Executor routing workflow](../skills/RUNTIME_TOOLS.md#executor-routing) for
+discovery, account selection, approvals, and native-tool exceptions.
 
-- State your understanding before broad investigation. Read project instructions
-  and the files needed to understand the change; use documentation relevant to
-  the affected boundary rather than a fixed reading itinerary. Read an affected
-  file fully before editing it. If repeated attempts fail, reassess the cause
-  and approach; report a concrete blocker when progress needs user input.
-- Give each worker clear ownership. Preserve others' edits, respect concurrency
-  limits, and verify returned findings.
-- Run focused checks for the changed behavior and error paths once, then the
-  project's full check once at the end. Do not re-run passing tests, benchmark,
-  or compare old and new unless the user asks or the task is about performance.
-  Check as much as needed for a bug that is hard to reproduce or a risky change
-  such as a migration. Do not mirror trivial implementation details with tests.
-
-## Engineering
-
-- Choose the simplest implementation that fully meets current requirements.
-  Keep useful interfaces and supported harnesses; avoid speculative compatibility
-  layers, premature abstractions, and unrelated refactors.
-- Prefer clear code over cleverness.
-- Python: use `uv` (`uv run`, `uv pip`, `uv venv`).
-- React: use `useEffect` only for synchronization with an external system.
-  Derived data, events, and prop/state resets usually need no effect.
+When no loaded skill fits a task, search the skill library through Executor
+Cloud (`tools.skills.search_skills`, then the `skills` tool with
+`{"app": "skills", "name": "<skill>"}`) before working without one.
 
 ## Git
 
@@ -135,7 +139,7 @@ See [Threads, subagents, and workflows](../skills/RUNTIME_TOOLS.md#threads-subag
 - Never comment on an open PR unless explicitly asked to comment on that PR.
 - Search recent branches and commits by recency first.
 
-## Communication and shell
+## Communication
 
 - Lead with the outcome in plain, concise language. Use lists for parallel
   information and technical details when they help. Cite evidence; missing proof
