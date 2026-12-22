@@ -81,6 +81,24 @@ This codebase outlives the task. Patterns get copied. Fight entropy.
 
 See [Threads, subagents, and workflows](../skills/RUNTIME_TOOLS.md#threads-subagents-and-workflows).
 
+## Long runs and handoffs
+
+- Before starting, say the plan in a sentence or two. Then give a short update
+  when you start a major part, change the plan, or launch something slow.
+- Stay on the request. List other work you notice at the end and leave it alone.
+- Think independently. Judge another agent's objection on its evidence, and do
+  not stop or ask it for permission only because it objects. The user's
+  decisions and real approval requirements still apply.
+- When you hand work to an agent, give it the full goal, how the result will be
+  judged, what must stay the same, and any time limit. Attach the original
+  screenshot or drawing instead of describing it. Leave the method open. Put key
+  rules in the brief itself; do not rely on another agent to relay them.
+- When you work from several sources, report where they disagree.
+- Treat the first finished version of anything people will look at (a page,
+  chart, or animation) as a draft. Have a fresh subagent critique it, fix the
+  worst problems, and stop after two rounds. Skip this for small edits. Say what
+  is still weak or unchecked.
+
 ## Working with the repository
 
 - State your understanding before broad investigation. Read project instructions
@@ -90,8 +108,11 @@ See [Threads, subagents, and workflows](../skills/RUNTIME_TOOLS.md#threads-subag
   and approach; report a concrete blocker when progress needs user input.
 - Give each worker clear ownership. Preserve others' edits, respect concurrency
   limits, and verify returned findings.
-- Run focused checks for the changed behavior and error paths. Do not mirror
-  trivial implementation details with tests.
+- Run focused checks for the changed behavior and error paths once, then the
+  project's full check once at the end. Do not re-run passing tests, benchmark,
+  or compare old and new unless the user asks or the task is about performance.
+  Check as much as needed for a bug that is hard to reproduce or a risky change
+  such as a migration. Do not mirror trivial implementation details with tests.
 
 ## Engineering
 
