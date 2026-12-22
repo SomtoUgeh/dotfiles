@@ -345,8 +345,10 @@ put_boatignore() {
 /.t3/userdata/antigravity-tmp/
 /.t3/userdata/usage-*-cache-*.json
 /.t3/userdata/usage-model-rates.json
-/.t3/userdata/secrets/cloud-health-*
-/.t3/userdata/secrets/cloud-mint-*
+/.t3/userdata/secrets/cloud-health-jti-*
+/.t3/userdata/secrets/cloud-health-nonce-*
+/.t3/userdata/secrets/cloud-mint-jti-*
+/.t3/userdata/secrets/cloud-mint-nonce-*
 /.t3/userdata/secrets/dpop-proof-*
 /.t3/userdata/providers/antigravity/*/antigravity-acp/log/
 /.t3/userdata/providers/antigravity/*/antigravity-acp/cache/
@@ -508,8 +510,10 @@ clean_vm_bloat() {
   find "$HOME" -maxdepth 1 \( -name '.claude.json.tmp.*' -o -name '.claude-empty-*' \) -mtime +1 -exec rm -rf {} + 2>/dev/null || true
 
   # Ephemeral T3 replay-protection nonce files older than 2 days (never touches keys or pairings).
+  # Name jti and nonce in full, here and in put_boatignore: "cloud-mint-*" also matches
+  # cloud-mint-ed25519-public-key.bin, and T3 Connect refuses every sign-in without that key (22 Dec 2026).
   if [ -d "$HOME/.t3/userdata/secrets" ]; then
-    find "$HOME/.t3/userdata/secrets" -maxdepth 1 -type f \( -name 'cloud-health-*' -o -name 'cloud-mint-*' -o -name 'dpop-proof-*' \) -mtime +2 -delete 2>/dev/null || true
+    find "$HOME/.t3/userdata/secrets" -maxdepth 1 -type f \( -name 'cloud-health-jti-*' -o -name 'cloud-health-nonce-*' -o -name 'cloud-mint-jti-*' -o -name 'cloud-mint-nonce-*' -o -name 'dpop-proof-*' \) -mtime +2 -delete 2>/dev/null || true
   fi
 
   # Throwaway boat-check known_hosts files older than 7 days (can grow to 8,000+ files on busy VMs).
