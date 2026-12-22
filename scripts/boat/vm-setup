@@ -351,6 +351,7 @@ put_boatignore() {
 /.t3/userdata/providers/antigravity/*/antigravity-acp/log/
 /.t3/userdata/providers/antigravity/*/antigravity-acp/cache/
 /.t3/userdata/providers/antigravity/*/antigravity-acp/crashes/
+/.t3/userdata/providers/antigravity/*/antigravity-acp/brain/**/node_modules/
 
 # Agent CLI caches, temp files and volatile session junk (keeps credentials, skills and config)
 /.claude/cache/
