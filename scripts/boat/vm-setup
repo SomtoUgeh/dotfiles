@@ -909,10 +909,10 @@ stage_timer() {
     systemctl --user reset-failed agent-config-sync.timer agent-config-sync.service >/dev/null 2>&1 || true
     changed=1
   fi
-  # Weekly: delete T3 threads idle for 7 days (pinned, snoozed and running ones stay). T3 has no
-  # setting for this; a big thread history slowed icb and julds wakes (15 Dec 2026). Persistent runs a
-  # missed week at the next wake.
-  printf '[Unit]\nDescription=Delete idle (7 days) and finished agent (2 days) T3 threads (t3-prune-threads)\n[Service]\nType=oneshot\nExecStart=/bin/bash -lc %s\n' \
+  # Daily: delete old idle or finished threads. A missed run can fire during Boat restore,
+  # so the script exits 75 without opening T3's database until storage and T3 are ready.
+  # Retry that temporary failure for up to 15 minutes without keeping the old home mount open.
+  printf '[Unit]\nDescription=Delete idle (7 days) and finished agent (2 days) T3 threads (t3-prune-threads)\nStartLimitIntervalSec=1200\nStartLimitBurst=16\n[Service]\nType=oneshot\nWorkingDirectory=/\nExecStart=/bin/bash -lc %s\nRestart=on-failure\nRestartSec=60\nRestartPreventExitStatus=1\n' \
     "'$D/scripts/boat/t3-prune-threads --days 7'" | put "$u/t3-prune-threads.service" && changed=1
   printf '[Unit]\nDescription=Daily T3 thread clean-up\n[Timer]\nOnCalendar=*-*-* 04:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' |
     put "$u/t3-prune-threads.timer" && changed=1

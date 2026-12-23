@@ -16,8 +16,8 @@
 //
 // Usage: t3-prune-threads [--days 7] [--done-days 2] [--ids FILE] [--dry-run]
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, statSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, rmSync, statSync, lstatSync, existsSync, accessSync, constants } from "node:fs";
+import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 
 const args = process.argv.slice(2);
@@ -25,29 +25,123 @@ const dryRun = args.includes("--dry-run");
 const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
 const days = Number(opt("--days", 7));
 const doneDays = Number(opt("--done-days", 2));
-const idsFile = opt("--ids", null);
+const idsOption = opt("--ids", null);
+// Resolve before changing directory, preserving --ids relative to the caller's directory.
+const idsFile = idsOption ? resolve(idsOption) : null;
 if (!Number.isFinite(days) || days < 3) throw new Error("--days must be 3 or more");
 if (!Number.isFinite(doneDays) || doneDays < 1) throw new Error("--done-days must be 1 or more");
 const origin = process.env.T3_ORIGIN ?? "http://127.0.0.1:3773";
 const PROTOCOL = "2";
-
 const home = process.env.HOME;
+if (!home || !home.startsWith("/")) throw new Error("HOME must be an absolute path");
+// Never wait with our working directory on Boat's temporary home mount.
+process.chdir("/");
 const userdata = join(home, ".t3/userdata");
-const versions = join(home, ".t3/runtime/versions");
-const latest = readdirSync(versions)
-  .filter((v) => !v.startsWith("."))
-  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-  .at(-1);
-const t3 = join(versions, latest, "t3");
+const runtime = join(home, ".t3/runtime");
+const stateFile = join(runtime, "service-state.json");
+const runtimeFile = join(userdata, "server-runtime.json");
+const environmentFile = join(userdata, "environment-id");
+const dbFile = join(userdata, "statev2.sqlite");
 
-const issued = JSON.parse(
-  execFileSync(t3, ["auth", "session", "issue", "--label", "t3-prune-threads", "--ttl", "30m",
-    "--scope", "orchestration:read", "--scope", "orchestration:operate", "--json"], { encoding: "utf8" }),
-);
-const headers = { Authorization: `Bearer ${issued.token}`, "x-t3-orchestration-protocol": PROTOCOL };
+class NotReady extends Error {}
+const notReady = (message) => { throw new NotReady(message); };
+const required = (p) => { if (!existsSync(p)) notReady(`missing ${p}`); };
+function mountReady(p) {
+  let source;
+  try {
+    source = execFileSync("findmnt", ["-n", "-o", "SOURCE,FSTYPE", "--target", p],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3000 }).trim();
+  } catch { notReady(`cannot verify mount for ${p}`); }
+  if (!source || source.includes("ascii-lazyfs")) notReady(`temporary or unknown mount for ${p}`);
+}
+function storageReady() {
+  // Boat can leave individual files bind-mounted to lazyfs after HOME has switched.
+  for (const p of [home, join(home, ".t3"), userdata, runtime, stateFile, runtimeFile, environmentFile, dbFile]) {
+    required(p); mountReady(p);
+  }
+  const files = ["state.sqlite", "statev2.sqlite", "server-owner.sqlite"].flatMap(
+    (name) => ["", "-wal", "-shm", "-journal"].map((suffix) => join(userdata, name + suffix)));
+  for (const name of ["service-launcher.lock", "service-serving.lock", "service-state.json.selection-lock"])
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) files.push(join(runtime, name + suffix));
+  for (const name of [".restart-pending", ".service-stopping"]) files.push(join(runtime, name));
+  for (const p of files) if (existsSync(p)) mountReady(p);
+}
+function readText(p) {
+  try { return readFileSync(p, "utf8"); } catch { notReady(`cannot read ${p}`); }
+}
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+function readJson(p) {
+  let value;
+  try { value = JSON.parse(readText(p)); } catch { notReady(`cannot read ${p}`); }
+  if (!isRecord(value)) notReady(`invalid record in ${p}`);
+  return value;
+}
+function localOrigin() {
+  let url;
+  try { url = new URL(origin); } catch { notReady("invalid T3_ORIGIN"); }
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash)
+    notReady("T3_ORIGIN must be a local HTTP origin");
+  return url.origin;
+}
+async function ready(expected) {
+  storageReady();
+  const state = readJson(stateFile);
+  const version = state.activeVersion;
+  if (typeof version !== "string" || !/^[0-9A-Za-z][0-9A-Za-z.+-]*$/.test(version)) notReady("invalid active version");
+  if (state.update !== undefined && (!isRecord(state.update) || !["committed", "rolled-back", "failed"].includes(state.update.status) ||
+      (state.update.status === "committed" ? state.update.targetVersion : state.update.fromVersion) !== version))
+    notReady("update is pending, unknown or inconsistent");
+  if (existsSync(join(runtime, "service-state.json.selection-lock"))) notReady("service selection is changing");
+  if (existsSync(join(runtime, ".restart-pending")) || existsSync(join(runtime, ".service-stopping")))
+    notReady("service is restarting or stopping");
+  const versionDir = join(runtime, "versions", version);
+  const t3 = join(versionDir, "t3"), complete = join(versionDir, ".install-complete");
+  for (const p of [join(runtime, "versions"), versionDir, t3, complete]) { required(p); mountReady(p); }
+  try {
+    if (readFileSync(complete, "utf8").trim() !== version) notReady("active runtime is incomplete");
+    if (!lstatSync(t3).isFile()) notReady("active executable is not a regular file");
+    accessSync(t3, constants.X_OK);
+  } catch (e) { if (e instanceof NotReady) throw e; notReady("active executable is unavailable"); }
+  const server = readJson(runtimeFile);
+  const local = localOrigin();
+  const environment = readText(environmentFile).trim();
+  if (!environment || !Number.isSafeInteger(server.pid) || server.pid <= 1 || server.origin !== local || server.serverVersion !== version)
+    notReady("server runtime does not match active version or origin");
+  try { process.kill(server.pid, 0); } catch { notReady("server process is not live"); }
+  let metadata;
+  try {
+    const res = await fetch(`${local}/.well-known/t3/environment`, { signal: AbortSignal.timeout(3000), redirect: "error" });
+    if (!res.ok) notReady("server metadata is unavailable");
+    metadata = await res.json();
+  } catch (e) { if (e instanceof NotReady) throw e; notReady("server metadata is unavailable"); }
+  if (!isRecord(metadata) || metadata.environmentId !== environment || metadata.serverVersion !== version ||
+      String(metadata.orchestrationProtocolVersion) !== PROTOCOL) notReady("server metadata does not match active environment and version");
+  const identity = JSON.stringify([version, state.update ?? null, server.pid, server.startedAt ?? null, server.ownerId ?? null, environment]);
+  if (expected && identity !== expected.identity) notReady("server or service state changed during cleanup");
+  // Catch mount/state changes while the metadata request was in flight.
+  storageReady();
+  if (JSON.stringify(readJson(stateFile)) !== JSON.stringify(state) || JSON.stringify(readJson(runtimeFile)) !== JSON.stringify(server) ||
+      readText(environmentFile).trim() !== environment || existsSync(join(runtime, "service-state.json.selection-lock")) ||
+      existsSync(join(runtime, ".restart-pending")) || existsSync(join(runtime, ".service-stopping")))
+    notReady("server or service state changed during readiness check");
+  return { identity, t3, origin: local };
+}
 
+// Do not let an inherited T3CODE_HOME redirect the CLI to an unchecked database.
+const cliEnv = { ...process.env, T3CODE_HOME: join(home, ".t3") };
+let issued, initial;
 try {
-  const shell = await (await fetch(`${origin}/api/orchestration/shell`, { headers })).json();
+  initial = await ready();
+  issued = JSON.parse(execFileSync(initial.t3, ["auth", "session", "issue", "--label", "t3-prune-threads", "--ttl", "30m",
+    "--scope", "orchestration:read", "--scope", "orchestration:operate", "--json"], { encoding: "utf8", timeout: 15_000, env: cliEnv }));
+  if (!isRecord(issued) || typeof issued.token !== "string" || !issued.token || typeof issued.sessionId !== "string" || !issued.sessionId)
+    throw new Error("invalid issued session");
+  const headers = { Authorization: `Bearer ${issued.token}`, "x-t3-orchestration-protocol": PROTOCOL };
+  await ready(initial);
+  const shellResponse = await fetch(`${initial.origin}/api/orchestration/shell`, { headers, signal: AbortSignal.timeout(10_000), redirect: "error" });
+  if (!shellResponse.ok) throw new Error(`shell request failed: ${shellResponse.status}`);
+  const shell = await shellResponse.json();
   const now = Date.now();
   const all = [...(shell.threads ?? []), ...(shell.archivedThreads ?? [])].filter((t) => !t.deletedAt);
   const busy = (t) => t.pinnedAt || t.snoozedUntil || t.activeRunId || t.activityRunStatus ||
@@ -72,11 +166,25 @@ try {
   console.log(`threads: ${all.length}; to delete: ${reason.size}` +
     (ids ? ` (listed ${count("listed")} of ${ids.size})` :
       ` (idle over ${days} days: ${count("idle")}; finished agent work over ${doneDays} days: ${count("finished")})`));
-  if (!dryRun && reason.size > 0) await prune([...reason.keys()]);
+  if (!dryRun && reason.size > 0) await prune([...reason.keys()], headers, initial);
   if (!dryRun) await sleep(3000);
+  await ready(initial);
   cleanAntigravity();
+} catch (e) {
+  console.error(`t3-prune-threads: ${e.message}`);
+  process.exitCode = e instanceof NotReady ? 75 : 1;
 } finally {
-  try { execFileSync(t3, ["auth", "session", "revoke", issued.sessionId], { stdio: "ignore" }); } catch {}
+  if (issued?.sessionId) {
+    try {
+      // The CLI opens SQLite even when revoking. Never run it against a stopped or replaced server.
+      await ready(initial);
+      execFileSync(initial.t3, ["auth", "session", "revoke", issued.sessionId], { stdio: "ignore", timeout: 15_000, env: cliEnv });
+    } catch (e) {
+      console.error(`t3-prune-threads: skipped session revoke: ${e.message}`);
+      if (e instanceof NotReady) process.exitCode = 75;
+      else process.exitCode ||= 1;
+    }
+  }
 }
 
 // State of a branch pull request T3 knows only by number (no snapshot), via gh when it is signed in.
@@ -96,11 +204,26 @@ function prStates() {
   };
 }
 
-async function prune(threads) {
-  const ticket = await (await fetch(`${origin}/api/auth/websocket-ticket`, { method: "POST", headers })).json();
-  const ws = new WebSocket(`${origin.replace(/^http/, "ws")}/ws?orchestrationProtocol=${PROTOCOL}&wsTicket=${encodeURIComponent(ticket.ticket)}`);
-  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+async function prune(threads, headers, initial) {
+  await ready(initial);
+  const ticketResponse = await fetch(`${initial.origin}/api/auth/websocket-ticket`,
+    { method: "POST", headers, signal: AbortSignal.timeout(10_000), redirect: "error" });
+  if (!ticketResponse.ok) throw new Error(`websocket ticket request failed: ${ticketResponse.status}`);
+  const ticket = await ticketResponse.json();
+  if (!isRecord(ticket) || typeof ticket.ticket !== "string" || !ticket.ticket) throw new Error("invalid websocket ticket");
+  const ws = new WebSocket(`${initial.origin.replace(/^http/, "ws")}/ws?orchestrationProtocol=${PROTOCOL}&wsTicket=${encodeURIComponent(ticket.ticket)}`);
+  await new Promise((ok, fail) => {
+    const timer = setTimeout(() => { ws.close(); fail(new Error("websocket connection timeout")); }, 10_000);
+    ws.onopen = () => { clearTimeout(timer); ok(); };
+    ws.onerror = () => { clearTimeout(timer); fail(new Error("websocket connection failed")); };
+  });
   const pending = new Map();
+  let closed = false;
+  ws.onclose = () => {
+    closed = true;
+    for (const resolve of pending.values()) resolve({ _tag: "Failure", cause: "connection closed" });
+    pending.clear();
+  };
   let nextId = 1;
   ws.onmessage = (event) => {
     const raw = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString());
@@ -114,17 +237,28 @@ async function prune(threads) {
   };
   const call = (tag, payload) => new Promise((resolve) => {
     const id = String(nextId++);
-    pending.set(id, resolve);
-    ws.send(JSON.stringify({ _tag: "Request", id, tag, payload, headers: [] }));
-    setTimeout(() => pending.has(id) && (pending.delete(id), resolve({ _tag: "Failure", cause: "timeout" })), 30_000);
+    const timer = setTimeout(() => {
+      if (pending.delete(id)) resolve({ _tag: "Failure", cause: "timeout" });
+    }, 30_000);
+    pending.set(id, (exit) => { clearTimeout(timer); resolve(exit); });
+    try { ws.send(JSON.stringify({ _tag: "Request", id, tag, payload, headers: [] })); }
+    catch (e) { clearTimeout(timer); pending.delete(id); throw e; }
   });
 
-  let deleted = 0, failed = 0;
-  for (const t of threads) {
-    const exit = await call("orchestration.dispatchCommand", { type: "thread.delete", commandId: randomUUID(), threadId: t.id });
-    if (exit?._tag === "Success") deleted++; else failed++;
-  }
-  ws.close();
+  let deleted = 0, failed = 0, lastCheck = Date.now();
+  try {
+    for (const [index, t] of threads.entries()) {
+      // Dispatch is over the existing server connection, not a local DB open. Recheck
+      // periodically rather than spawning findmnt for every thread in a large cleanup.
+      if (index && (index % 25 === 0 || Date.now() - lastCheck >= 10_000)) {
+        await ready(initial);
+        lastCheck = Date.now();
+      }
+      if (closed) notReady("server connection closed during cleanup");
+      const exit = await call("orchestration.dispatchCommand", { type: "thread.delete", commandId: randomUUID(), threadId: t.id });
+      if (exit?._tag === "Success") deleted++; else failed++;
+    }
+  } finally { ws.close(); }
   console.log(`deleted ${deleted}, failed ${failed}`);
 }
 
@@ -136,28 +270,40 @@ function cleanAntigravity() {
   if (!existsSync(root)) return;
   let DatabaseSync;
   try { ({ DatabaseSync } = process.getBuiltinModule("node:sqlite")); } catch { return; }
+  const providerMount = (p) => {
+    mountReady(p);
+    if (lstatSync(p).isSymbolicLink()) notReady(`symlink in provider cleanup: ${p}`);
+  };
+  providerMount(join(userdata, "providers"));
+  providerMount(root);
   const db = new DatabaseSync(join(userdata, "statev2.sqlite"), { readOnly: true });
-  db.exec("pragma busy_timeout = 30000");
-  const deletedThread = new Map(db.prepare(
-    "select thread_id, deleted_at is not null as gone from orchestration_v2_projection_threads").all()
-    .map((r) => [r.thread_id, Boolean(r.gone)]));
-  const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-  const decode = (s) => { for (let i = 0; i < 3; i++) { try { s = decodeURIComponent(s); } catch { break; } } return s; };
   const live = new Set(), gone = new Set();
-  for (const r of db.prepare("select provider_thread_id, thread_id, provider_session_id, payload_json " +
-      "from orchestration_v2_projection_provider_threads where provider like '%antigravity%'").all()) {
-    const text = decode([r.provider_thread_id, r.provider_session_id, r.payload_json].join(" "));
-    for (const u of text.match(uuid) ?? []) (deletedThread.get(r.thread_id) === false ? live : gone).add(u);
-  }
-  db.close();
+  try {
+    db.exec("pragma busy_timeout = 30000");
+    const deletedThread = new Map(db.prepare(
+      "select thread_id, deleted_at is not null as gone from orchestration_v2_projection_threads").all()
+      .map((r) => [r.thread_id, Boolean(r.gone)]));
+    const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+    const decode = (s) => { for (let i = 0; i < 3; i++) { try { s = decodeURIComponent(s); } catch { break; } } return s; };
+    for (const r of db.prepare("select provider_thread_id, thread_id, provider_session_id, payload_json " +
+        "from orchestration_v2_projection_provider_threads where provider like '%antigravity%'").all()) {
+      const text = decode([r.provider_thread_id, r.provider_session_id, r.payload_json].join(" "));
+      for (const u of text.match(uuid) ?? []) (deletedThread.get(r.thread_id) === false ? live : gone).add(u);
+    }
+  } finally { db.close(); }
   let files = 0, bytes = 0;
-  const size = (p) => { const s = statSync(p); if (!s.isDirectory()) return s.size;
+  const size = (p) => { providerMount(p); const s = statSync(p); if (!s.isDirectory()) return s.size;
     return readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0); };
   for (const instance of readdirSync(root)) {
-    const acp = join(root, instance, "antigravity-acp");
+    const instancePath = join(root, instance);
+    providerMount(instancePath);
+    const acp = join(instancePath, "antigravity-acp");
+    if (!existsSync(acp)) continue;
+    providerMount(acp);
     for (const dir of ["conversations", "brain"]) {
       const base = join(acp, dir);
       if (!existsSync(base)) continue;
+      providerMount(base);
       for (const entry of readdirSync(base)) {
         const id = entry.split(".")[0];
         if (!gone.has(id) || live.has(id)) continue;
