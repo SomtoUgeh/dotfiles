@@ -37,16 +37,21 @@ WRAPPERS = {
     "coproc": set(), "setsid": set(), "nice": {"-n", "--adjustment"}, "env": {"-u", "--unset", "-C", "--chdir"},
     "sudo": {"-u", "--user", "-g", "--group", "-C"}, "timeout": {"-k", "--kill-after", "-s", "--signal"},
 }
+# These leave the folder and the shell of a command as they are. Each other wrapper can change one of them.
+PLAIN_WRAPPERS = {"command", "noglob", "time"}
 # Commands that run other text in this shell, so they can change any variable and the folder.
 RUNS_TEXT = {"eval", "source", "."}
 
 # What may stand beside `git branch -D`: nothing here can give a branch new work or change which repo is meant.
 QUIET = {"echo", "printf", "cd", "true", "false", ":", "test", "[", "head", "tail", "cat", "grep", "rg", "wc", "sort",
-         "uniq", "cut", "tr", "ls", "sleep", "pwd", "exit", "date", "jq", "rm"}
+         "uniq", "cut", "tr", "ls", "sleep", "pwd", "exit", "date", "jq"}
 QUIET_GIT = {"status", "log", "show", "diff", "ls-remote", "merge-base", "merge-tree", "rev-parse", "rev-list", "cherry",
              "for-each-ref", "show-ref", "ls-files", "ls-tree", "cat-file", "grep", "describe"}
 QUIET_BRANCH = re.compile(r"-[dDvarql]+|--(?:delete|list|all|remotes|show-current|quiet|merged|no-merged|contains|format|sort)"
                           r"(?:=.*)?", re.S)
+
+QUIET_FETCH = {"-q", "--quiet", "-v", "--verbose", "-p", "--prune", "--all", "-t", "--tags", "--no-tags"}
+QUIET_GH = {"view", "list", "status", "checks", "diff", "merge"}
 
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z_0-9]*=")
 QUOTED_HEREDOC = re.compile(r"""<<-?[ \t]*(['"])(\w+)\1[^\n]*\n""")
@@ -101,6 +106,8 @@ def unwrap(words: list[str]) -> list[str]:
                 break
         if wrapper == "timeout":
             words = words[1:]
+        if wrapper == "coproc" and "{" in words:
+            words = words[words.index("{") + 1:]
     return words
 
 
@@ -170,12 +177,24 @@ class Script:
         if kind in {"simple_expansion", "expansion"}:
             match = re.fullmatch(r"\$(?:(\w+)|\{(\w+)\})", text(node))
             known, end = self.variables.get(match[1] or match[2], ("", -1)) if match else ("", -1)
+            # In zsh, `$S:h` is the parent folder of S.
+            if self.source.encode(errors="replace")[node.end_byte:node.end_byte + 1] == b":":
+                return text(node)
             return known if 0 <= end <= node.start_byte else text(node)
         return text(node)
 
-    def words(self, command: Node) -> list[str]:
+    def raw_words(self, command: Node) -> list[str]:
         skip = {"variable_assignment", "file_redirect", "herestring_redirect"}
-        return unwrap([self.value(child) for child in command.children if child.type not in skip])
+        return [self.value(child) for child in command.children if child.type not in skip]
+
+    def words(self, command: Node) -> list[str]:
+        return unwrap(self.raw_words(command))
+
+    def is_plain(self, command: Node) -> bool:
+        """No `env -C`, `sudo`, `coproc` or the like stands before the command."""
+        raw = self.raw_words(command)
+        before = raw[:len(raw) - len(unwrap(raw))]
+        return not any(posixpath.basename(word) in WRAPPERS.keys() - PLAIN_WRAPPERS for word in before)
 
     @cached_property
     def moves(self) -> list[Node]:
@@ -183,14 +202,16 @@ class Script:
 
     def move_target(self) -> str:
         """The folder of the one `cd`. Empty when there is none, more than one, or an unclear one."""
-        if self.root.has_error or self.runs_text or len(self.moves) != 1:
+        if self.root.has_error or self.runs_text or "CDPATH" in self.source or len(self.moves) != 1:
+            return ""
+        if not self.is_plain(self.moves[0]):
             return ""
         words = self.words(self.moves[0])
         return words[1] if words[0] == "cd" and len(words) == 2 and is_literal(words[1]) else ""
 
     def entered(self, command: Node) -> str:
         """The folder X when the command is in `cd X && ... && command`, and nothing else changes the folder."""
-        target, node = self.move_target(), command
+        target, node = self.move_target() if self.is_plain(command) else "", command
         while target and node.parent is not None and node.parent.type != "function_definition":
             parent = node.parent
             if parent.type == "list" and parent.named_children[-1] == node and is_and(parent) \
@@ -214,6 +235,8 @@ class Script:
 
     def repo_folders(self, command: Node) -> list[str]:
         """Each folder in which a git command can run. Empty: not known."""
+        if not self.is_plain(command):
+            return []
         if not self.moves:
             return [self.cwd]
         target = self.move_target()
@@ -226,9 +249,25 @@ class Script:
     @cached_property
     def branches_stay(self) -> bool:
         """No part of the command can move a branch or pick another repo after this check."""
-        if self.nested or self.root.has_error or "GIT_" in self.source or find(self.root, "function_definition"):
+        if self.nested or self.root.has_error or "GIT_" in self.source or ".git/" in self.source:
             return False
+        if find(self.root, "function_definition") or heredoc_backticks(self.root):
+            return False
+        for redirect in find(self.root, "file_redirect"):
+            if not re.search(r"(?:>&\d|<.*|>\s*(?:/dev/null|/tmp/[\w./-]+))$", text(redirect)) or ".." in text(redirect):
+                return False
         return all(is_quiet(self.words(command)) for command in self.commands)
+
+
+def heredoc_backticks(root: Node) -> list[str]:
+    """The commands between backticks in here-documents that the shell expands. The parser reads them as plain text."""
+    found = []
+    for document in find(root, "heredoc_redirect"):
+        start = find(document, "heredoc_start")
+        if start and not re.search(r"['\"\\]", text(start[0])):
+            for body in find(document, "heredoc_body"):
+                found += re.findall(r"(?<!\\)`([^`]*)`", text(body))
+    return found
 
 
 def surely_runs(node: Node) -> bool:
@@ -263,7 +302,7 @@ def is_quiet(words: list[str]) -> bool:
         return True
     name, *args = words
     if name == "gh":
-        return args[:1] in (["pr"], ["run"], ["api"]) and "checkout" not in args
+        return args[:1] in (["pr"], ["run"]) and args[1:2] != [] and args[1] in QUIET_GH
     if name != "git":
         return name in QUIET
     _, plain, subcommand, args = split_git(args)
@@ -272,7 +311,7 @@ def is_quiet(words: list[str]) -> bool:
     if not plain:
         return False
     if subcommand == "fetch":
-        return not any(char in arg for arg in rest for char in ":+$`")
+        return all(flag in QUIET_FETCH for flag in flags) and not any(char in arg for arg in rest for char in ":+$`")
     if subcommand == "worktree":
         return rest[:1] in (["list"], ["remove"], ["prune"])
     if subcommand == "remote":
@@ -287,9 +326,11 @@ def is_quiet(words: list[str]) -> bool:
 
 
 def safe_cleanup_target(target: str, folder: str) -> bool:
-    if any(char in target for char in "$`*?[:") or target.startswith("~") or ".." in target.split("/"):
-        return False
-    if "{" in target and (".." in target or not target.startswith("/")):
+    # One list such as /tmp/work/{old,new} at the end is several targets.
+    listed = re.fullmatch(r"([^{}]*)\{(\.?[\w@+-][\w.@+-]*(?:,\.?[\w@+-][\w.@+-]*)+)\}", target)
+    if listed:
+        return all(safe_cleanup_target(listed[1] + item, folder) for item in listed[2].split(","))
+    if any(char in target for char in "$`*?[{") or target.startswith("~") or ".." in target.split("/"):
         return False
     path = posixpath.normpath(target)
     if not path.startswith("/") and path.split("/")[0] in BUILD_DIRS:
@@ -419,6 +460,10 @@ def inspect(source: str, cwd: str, depth: int) -> str:
     if root.has_error:
         source = without_quoted_heredocs(source)
         root = PARSER.parse(source.encode(errors="replace")).root_node
+    for command in heredoc_backticks(root):
+        reason = inspect(command, "", depth + 1)
+        if reason:
+            return reason
     script = Script(source, root, cwd, depth > 0)
     for command in script.commands:
         reason = check_command(command, script, depth)

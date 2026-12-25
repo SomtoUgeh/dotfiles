@@ -149,6 +149,7 @@ class GuardTests(unittest.TestCase):
             "time git status", "for ((i=0;i<3;i++)); do git show HEAD~$i --stat; done",
             's=$(gh run list); case "$s" in completed*) echo ok;; esac; git log -1',
             "S=/tmp/work; rm -rf $S/old", "cd /tmp/work && rm -rf out", "rm -rf /tmp/work/{old,new}",
+            "rm -rf dist/{web,api} /tmp/run-2026-12-25T05:30:00",
         ]
         refused = [
             "time git reset --hard", "timeout 5 git reset --hard", "f() { git stash clear; }; f",
@@ -160,6 +161,9 @@ class GuardTests(unittest.TestCase):
             "S=/tmp/work; (( S = 0 )); rm -rf $S/old", "S=/tmp/work; builtin read S; rm -rf $S/old",
             "rm -rf $S/old; S=/tmp/work", r"rm -rf $'/tmp/work/\x2e\x2e/\x2e\x2e/home'",
             "coproc git reset --hard", "timeout --signal KILL 10 git reset --hard",
+            "coproc NAME { git reset --hard; }", "coproc cd /tmp/work && rm -rf out",
+            "cd /tmp/work && env -C /home/user rm -rf out", "rm -rf /tmp/{,work}", "S=/tmp/work; rm -rf $S:h",
+            "cat <<E\n`git reset --hard`\nE",
             "echo \"<<'E'\"\ngit reset --hard\nx=${(f)y}\nE", "true && " * 3000 + "git reset --hard",
         ]
         for commands, expected in ((allowed, False), (refused, True)):
@@ -184,6 +188,10 @@ class GuardTests(unittest.TestCase):
             "git branch -M open merged && git branch -D merged",
             "git checkout -B merged open && git checkout main && git branch -D merged",
             "cp -a /x y; cd y; git branch -D merged", "bash -c 'git branch -D merged'",
+            "env -C /x git branch -D merged", "echo x > $F; git branch -D merged",
+            "git fetch --refmap=+refs/heads/open:refs/heads/merged . open && git branch -D merged",
+            "cat .git/refs/heads/open > .git/refs/heads/merged && git branch -D merged",
+            "cat <<E\n`git branch -M open merged`\nE\ngit branch -D merged",
         ]
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run(["bash", "-ec", script], cwd=directory, check=True, capture_output=True)
