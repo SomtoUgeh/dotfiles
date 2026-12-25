@@ -6,6 +6,7 @@
 """Regression tests for shared agent hooks and local configuration updates."""
 
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import tomlkit
 import yaml
@@ -146,12 +148,19 @@ class GuardTests(unittest.TestCase):
         allowed = [
             "time git status", "for ((i=0;i<3;i++)); do git show HEAD~$i --stat; done",
             's=$(gh run list); case "$s" in completed*) echo ok;; esac; git log -1',
-            "S=/tmp/work; rm -rf $S/old", "cd /tmp/work && rm -rf out",
+            "S=/tmp/work; rm -rf $S/old", "cd /tmp/work && rm -rf out", "rm -rf /tmp/work/{old,new}",
         ]
         refused = [
             "time git reset --hard", "timeout 5 git reset --hard", "f() { git stash clear; }; f",
             "case x in x*) git clean -fd;; esac", "cat <<E\n$(git reset --hard)\nE",
             "S=/tmp/work; read S; rm -rf $S/old", "cd /tmp/work; rm -rf out",
+            "cd /tmp/work && cd /home/user && rm -rf out", "cd /tmp/work || true && rm -rf out",
+            "(cd /tmp/work) && rm -rf out", "cd /tmp/work && rm -rf ~/work", "rm -rf /tmp/work/{..,x}",
+            "S=/tmp/work; bash -c 'rm -rf $S/old'", "S=/tmp/work; S=/home bash -c 'rm -rf $S/user'",
+            "S=/tmp/work; (( S = 0 )); rm -rf $S/old", "S=/tmp/work; builtin read S; rm -rf $S/old",
+            "rm -rf $S/old; S=/tmp/work", r"rm -rf $'/tmp/work/\x2e\x2e/\x2e\x2e/home'",
+            "coproc git reset --hard", "timeout --signal KILL 10 git reset --hard",
+            "echo \"<<'E'\"\ngit reset --hard\nx=${(f)y}\nE", "true && " * 3000 + "git reset --hard",
         ]
         for commands, expected in ((allowed, False), (refused, True)):
             for command in commands:
@@ -172,6 +181,9 @@ class GuardTests(unittest.TestCase):
             "git --git-dir=/x branch -D merged", "GIT_DIR=/x git branch -D merged",
             "git checkout merged && git commit -am x && git checkout main && git branch -D merged",
             "git update-ref refs/heads/merged open; git branch -D merged", "echo open | xargs git branch -D",
+            "git branch -M open merged && git branch -D merged",
+            "git checkout -B merged open && git checkout main && git branch -D merged",
+            "cp -a /x y; cd y; git branch -D merged", "bash -c 'git branch -D merged'",
         ]
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run(["bash", "-ec", script], cwd=directory, check=True, capture_output=True)
@@ -186,6 +198,16 @@ class GuardTests(unittest.TestCase):
                         self.assertEqual(guard.check_destructive(command, directory)[0], expected)
             # Without a folder, as from OpenCode, the branch cannot be checked.
             self.assertTrue(guard.check_destructive("git branch -D merged")[0])
+
+    def test_a_failure_of_the_guard_refuses_the_command(self):
+        def fail(*_):
+            raise RecursionError
+
+        for command, expected in (("git status", 2), ("ls", 0)):
+            payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+            with self.subTest(command=command), mock.patch.object(guard, "check_destructive", fail), \
+                    mock.patch.object(sys, "stdin", io.StringIO(payload)), mock.patch.object(sys, "stderr", io.StringIO()):
+                self.assertEqual(guard.main(), expected)
 
     def test_runtime_payloads(self):
         for name, key in [("Bash", "command"), ("bash", "command"), ("shell", "cmd"), ("exec_command", "cmd")]:
