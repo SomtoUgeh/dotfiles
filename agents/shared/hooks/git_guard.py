@@ -1,207 +1,97 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["bashlex==0.18"]
+# dependencies = ["tree-sitter==0.25.2", "tree-sitter-bash==0.25.1"]
 # ///
 """Inspect literal destructive shell commands; this tripwire is not a sandbox.
 
 Checks every command, including substitutions. Aliases, computed commands and
 code in other interpreters still require the harness's permission boundary.
+
+Each refusal names the safe way to do the same work, because an agent that only
+reads "BLOCKED" tries again with a different spelling.
 """
 
 import json
 import posixpath
 import re
-import shlex
 import signal
+import subprocess
 import sys
+from dataclasses import dataclass
+from functools import cached_property
 
-import bashlex
+import tree_sitter_bash
+from tree_sitter import Language, Node, Parser
 
-# bashlex 0.18 leaves quote removal unimplemented in heredoc delimiters.
-# Correct that narrow parser gap using the standard shell-word lexer.
-_read_heredoc = bashlex.heredoc.makeheredoc
-
-
-def read_heredoc(tokenizer, redirect, line, strip_tabs):
-    delimiter = shlex.split(redirect.output.word)
-    if len(delimiter) == 1:
-        redirect.output.word = delimiter[0]
-    return _read_heredoc(tokenizer, redirect, line, strip_tabs)
-
-
-bashlex.heredoc.makeheredoc = read_heredoc
-
-_subst = bashlex.subst
-_ast = bashlex.ast
-_flags = bashlex.flags
-_errors = bashlex.errors
-_original_paramexpand = _subst._paramexpand
-
-
-def _paramexpand(parserobj, string, sindex):
-    zindex = sindex + 1
-    if zindex < len(string) and string[zindex] == "{":
-        if string.find("}", zindex + 1) == -1:
-            raise _errors.ParsingError("bad substitution: no closing '}'", string, sindex)
-    return _original_paramexpand(parserobj, string, sindex)
-
-
-_subst._paramexpand = _paramexpand
-
-
-def _expandwordinternal(parserobj, wordtoken, qheredocument, qdoublequotes, quoted, isexp):
-    istring = ""
-    parts = []
-    tindex = [0]
-    sindex = [0]
-    string = wordtoken.value
-
-    def nextchar():
-        sindex[0] += 1
-        if sindex[0] < len(string):
-            return string[sindex[0]]
-
-    def peekchar():
-        if sindex[0] + 1 < len(string):
-            return string[sindex[0] + 1]
-
-    prev_index = -1
-    in_dquote = False
-    while True:
-        if sindex[0] >= len(string):
-            break
-        if sindex[0] <= prev_index:
-            raise _errors.ParsingError("word expansion made no progress", string, prev_index)
-        prev_index = sindex[0]
-        c = string[sindex[0]]
-        if c in "<>":
-            if (nextchar() != "(" or qheredocument or in_dquote or
-                    (wordtoken.flags & set([_flags.word.DQUOTE, _flags.word.NOPROCSUB]))):
-                sindex[0] -= 1
-                sindex[0] += 1
-                istring += c
-            else:
-                tindex = sindex[0] + 1
-                node, sindex[0] = _subst._extractprocesssubst(parserobj, string, tindex)
-                parts.append(_ast.node(kind="processsubstitution", command=node,
-                                       pos=(tindex - 2, sindex[0])))
-                istring += string[tindex - 2:sindex[0]]
-        elif c == "~":
-            if (wordtoken.flags & set([_flags.word.NOTILDE, _flags.word.DQUOTE]) or
-                    (sindex[0] > 0 and not (wordtoken.flags & _flags.word.NOTILDE)) or
-                    in_dquote or qheredocument):
-                wordtoken.flags.clear()
-                wordtoken.flags.add(_flags.word.ITILDE)
-                sindex[0] += 1
-                istring += c
-            else:
-                stopatcolon = wordtoken.flags & set([_flags.word.ASSIGNRHS,
-                                                     _flags.word.ASSIGNMENT,
-                                                     _flags.word.TILDEEXP])
-                expand = True
-                for i in range(sindex[0], len(string)):
-                    r = string[i]
-                    if r == "/":
-                        break
-                    if r in "\\'\"":
-                        expand = False
-                        break
-                    if stopatcolon and r == ":":
-                        break
-                else:
-                    i += 1
-
-                if i > sindex[0] and expand:
-                    node = _ast.node(kind="tilde", value=string[sindex[0]:i],
-                                     pos=(sindex[0], i))
-                    parts.append(node)
-                istring += string[sindex[0]:i]
-                sindex[0] = i
-        elif c == "$" and len(string) > 1:
-            tindex = sindex[0]
-            node, sindex[0] = _subst._paramexpand(parserobj, string, sindex[0])
-            if node:
-                parts.append(node)
-            istring += string[tindex:sindex[0]]
-        elif c == "`":
-            tindex = sindex[0]
-            if nextchar() == "`":
-                sindex[0] += 1
-                istring += "``"
-            else:
-                x = _subst._stringextract(string, sindex[0], "`")
-                if x == -1:
-                    raise _errors.ParsingError('bad substitution: no closing "`" '
-                                               "in %s" % string)
-                else:
-                    if wordtoken.flags & _flags.word.NOCOMSUB:
-                        pass
-                    else:
-                        sindex[0] = x
-                        word = string[tindex + 1:sindex[0]]
-                        command, ttindex = _subst._recursiveparse(parserobj, word, 0)
-                        _subst._adjustpositions(command, tindex + 1, len(string))
-                        ttindex += 1
-                        sindex[0] += 1
-                        node = _ast.node(kind="commandsubstitution",
-                                         command=command,
-                                         pos=(tindex, sindex[0]))
-                        parts.append(node)
-                        istring += string[tindex:sindex[0]]
-        elif c == "\\":
-            istring += string[sindex[0] + 1:sindex[0] + 2]
-            sindex[0] += 2
-        elif c == '"':
-            if qheredocument:
-                istring += c
-                sindex[0] += 1
-            else:
-                in_dquote = not in_dquote
-                sindex[0] += 1
-                continue
-        elif c == "'":
-            if not in_dquote and not qheredocument:
-                tindex = sindex[0]
-                close = string.find("'", sindex[0] + 1)
-                if close == -1:
-                    raise _errors.ParsingError("unterminated single quote", string, tindex)
-                istring += string[tindex + 1:close]
-                sindex[0] = close + 1
-            else:
-                istring += c
-                sindex[0] += 1
-        else:
-            istring += string[sindex[0]:sindex[0] + 1]
-            sindex[0] += 1
-
-    if parts:
-        class v(_ast.nodevisitor):
-            def visitnode(self, node):
-                assert node.pos[1] + wordtoken.lexpos <= wordtoken.endlexpos
-                node.pos = (node.pos[0] + wordtoken.lexpos,
-                            node.pos[1] + wordtoken.lexpos)
-        visitor = v()
-        for node in parts:
-            visitor.visit(node)
-
-    return parts, istring
-
-
-_subst._expandwordinternal = _expandwordinternal
+PARSER = Parser(Language(tree_sitter_bash.language()))
 
 BUILD_DIRS = {"node_modules", ".next", "dist", "build", "__pycache__",
               ".pytest_cache", ".mypy_cache", "target", ".gradle", ".cache"}
-GIT_VALUE_FLAGS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 GITHUB_HTTPS = re.compile(r"^https://(?:github\.com|gist\.github\.com)(?:[/:?]|$)", re.I)
+NAMES_DANGER = re.compile(r"\b(?:git|rm|eval)\b")
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+# Each wrapper with its options that take a value.
+WRAPPERS = {
+    "command": set(), "builtin": set(), "exec": {"-a"}, "noglob": set(), "time": {"-f", "-o"}, "nohup": set(),
+    "coproc": set(), "setsid": set(), "nice": {"-n", "--adjustment"}, "env": {"-u", "--unset", "-C", "--chdir"},
+    "sudo": {"-u", "--user", "-g", "--group", "-C"}, "timeout": {"-k", "--kill-after", "-s", "--signal"},
+}
+# These leave the folder and the shell of a command as they are. Each other wrapper can change one of them.
+PLAIN_WRAPPERS = {"command", "noglob", "time"}
+# Commands that run other text in this shell, so they can change any variable and the folder.
+RUNS_TEXT = {"eval", "source", "."}
+
+# What may stand beside `git branch -D`: nothing here can give a branch new work or change which repo is meant.
+QUIET = {"echo", "printf", "cd", "true", "false", ":", "test", "[", "head", "tail", "cat", "grep", "rg", "wc", "sort",
+         "uniq", "cut", "tr", "ls", "sleep", "pwd", "exit", "date", "jq"}
+QUIET_GIT = {"status", "log", "show", "diff", "ls-remote", "merge-base", "merge-tree", "rev-parse", "rev-list", "cherry",
+             "for-each-ref", "show-ref", "ls-files", "ls-tree", "cat-file", "grep", "describe"}
+QUIET_BRANCH = re.compile(r"-[dDvarql]+|--(?:delete|list|all|remotes|show-current|quiet|merged|no-merged|contains|format|sort)"
+                          r"(?:=.*)?", re.S)
+
+QUIET_FETCH = {"-q", "--quiet", "-v", "--verbose", "-p", "--prune", "--all", "-t", "--tags", "--no-tags"}
+QUIET_GH = {"view", "list", "status", "checks", "diff", "merge"}
+
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z_0-9]*=")
+QUOTED_HEREDOC = re.compile(r"""<<-?[ \t]*(['"])(\w+)\1[^\n]*\n""")
+
+SYNTAX = ("cannot inspect this shell syntax, and the command names git, rm or eval. Put zsh-only syntax such as "
+          "${(f)...} in a script file, and keep the git or rm command on its own")
+RM = ("rm -rf includes a target outside recognized temporary/build directories. It may clear a folder below /tmp or a "
+      "build folder. Write a /tmp path in full: `rm -rf /tmp/my-work/old`. For any other folder, ask the user")
+BRANCH = ("git branch -D would delete work that origin/main does not have, or this could not be checked. After a squash "
+          "merge, run `git fetch origin main` first, then delete the branch in its own command from the repo folder. If "
+          "it is still refused, keep the branch and tell the user")
+GIT_RM = ("git rm deletes files from the working tree. If the task asks for this deletion, use `rm <file>` and then "
+          "`git add -- <file>`")
+CHECKOUT = ("git checkout paths discards working tree changes. To try the code without a change, copy the file to /tmp "
+            "first and copy it back after, or read the old version with `git show <commit>:<path>`")
+
+
+def text(node: Node) -> str:
+    return (node.text or b"").decode(errors="replace")
+
+
+def find(node: Node, *kinds: str) -> list[Node]:
+    """Each node of these kinds, in the order of the text."""
+    found, stack = [], [node]
+    while stack:
+        current = stack.pop()
+        if current.type in kinds:
+            found.append(current)
+        stack.extend(reversed(current.children))
+    return found
 
 
 def unwrap(words: list[str]) -> list[str]:
-    while words and re.match(r"^[A-Za-z_][A-Za-z_0-9]*=", words[0]):
+    """The words of the command itself, without `sudo`, `time` and the like."""
+    while words and ASSIGNMENT.match(words[0]):
         words = words[1:]
-    while words and posixpath.basename(words[0]) in {"command", "builtin", "exec", "env", "sudo", "noglob"}:
+    while words and posixpath.basename(words[0]) in WRAPPERS:
         wrapper, *words = words
-        if posixpath.basename(wrapper) == "command" and words and words[0] in {"-v", "-V"}:
+        wrapper = posixpath.basename(wrapper)
+        if wrapper == "command" and words and words[0] in {"-v", "-V"}:
             return []
         while words:
             word = words[0]
@@ -209,106 +99,382 @@ def unwrap(words: list[str]) -> list[str]:
                 words = words[1:]
                 break
             if word.startswith("-"):
-                takes_value = word in {"-u", "--user", "-g", "--group", "-C", "--chdir", "--unset"}
-                words = words[2 if takes_value else 1:]
-            elif posixpath.basename(wrapper) == "env" and re.match(r"^[A-Za-z_][A-Za-z_0-9]*=", word):
+                words = words[2 if word in WRAPPERS[wrapper] else 1:]
+            elif wrapper == "env" and ASSIGNMENT.match(word):
                 words = words[1:]
             else:
                 break
+        if wrapper == "timeout":
+            words = words[1:]
+        if wrapper == "coproc" and "{" in words:
+            words = words[words.index("{") + 1:]
     return words
 
 
-def safe_cleanup_target(target: str) -> bool:
-    if any(char in target for char in "$" + chr(96) + "*?[") or ".." in target.split("/"):
+def is_literal(word: str) -> bool:
+    return bool(word) and not any(char in word for char in "$`*?[{~") and not word.startswith("-")
+
+
+def is_and(node: Node) -> bool:
+    return any(child.type == "&&" for child in node.children)
+
+
+@dataclass
+class Script:
+    """One parsed command text. A value or a folder counts as known only when the text leaves no doubt."""
+
+    source: str
+    root: Node
+    cwd: str
+    nested: bool
+
+    @cached_property
+    def commands(self) -> list[Node]:
+        return find(self.root, "command")
+
+    @cached_property
+    def runs_text(self) -> bool:
+        plain = (unwrap([text(child).lstrip("\\") for child in command.children]) for command in self.commands)
+        return any(words and words[0] in RUNS_TEXT for words in plain)
+
+    @cached_property
+    def variables(self) -> dict[str, tuple[str, int]]:
+        """Each variable with one plain assignment that surely runs, and no other mention that could change it."""
+        known: dict[str, tuple[str, int]] = {}
+        if self.root.has_error or self.runs_text or "IFS" in self.source:
+            return known
+        for node in find(self.root, "variable_assignment"):
+            match = re.fullmatch(r"(\w+)=(['\"]?)([\w./@+-]+)\2", text(node))
+            if not match or not surely_runs(node):
+                continue
+            reads = rf"\$(?:{match[1]}\b|\{{{match[1]}\}})"
+            if len(re.findall(rf"\b{match[1]}\b", re.sub(reads, "", self.source))) == 1:
+                known[match[1]] = (match[3], node.end_byte)
+        return known
+
+    def value(self, node: Node) -> str:
+        """The text that the shell passes on. A part that is not known stays as written, so it keeps its `$`."""
+        kind = node.type
+        if kind == "raw_string":
+            return text(node)[1:-1]
+        if kind == "ansi_c_string":
+            return text(node) if "\\" in text(node) else text(node)[2:-1]
+        if kind == "word":
+            return re.sub(r"\\(.)", r"\1", text(node), flags=re.S)
+        if kind == "string":
+            raw, start, end = node.text or b"", node.start_byte, node.end_byte
+            result, at = [], start + 1
+            for child in node.named_children:
+                # The parser leaves blanks between two parts out of every child.
+                result.append(raw[at - start:child.start_byte - start].decode(errors="replace"))
+                result.append(re.sub(r'\\([$`"\\])', r"\1", text(child)) if child.type == "string_content"
+                              else self.value(child))
+                at = child.end_byte
+            result.append(raw[at - start:end - 1 - start].decode(errors="replace"))
+            return "".join(result)
+        if kind in {"concatenation", "command_name"}:
+            return "".join(self.value(child) for child in node.children)
+        if kind in {"simple_expansion", "expansion"}:
+            match = re.fullmatch(r"\$(?:(\w+)|\{(\w+)\})", text(node))
+            known, end = self.variables.get(match[1] or match[2], ("", -1)) if match else ("", -1)
+            # In zsh, `$S:h` is the parent folder of S.
+            if self.source.encode(errors="replace")[node.end_byte:node.end_byte + 1] == b":":
+                return text(node)
+            return known if 0 <= end <= node.start_byte else text(node)
+        return text(node)
+
+    def raw_words(self, command: Node) -> list[str]:
+        skip = {"variable_assignment", "file_redirect", "herestring_redirect"}
+        return [self.value(child) for child in command.children if child.type not in skip]
+
+    def words(self, command: Node) -> list[str]:
+        return unwrap(self.raw_words(command))
+
+    def is_plain(self, command: Node) -> bool:
+        """No `env -C`, `sudo`, `coproc` or the like stands before the command."""
+        raw = self.raw_words(command)
+        before = raw[:len(raw) - len(unwrap(raw))]
+        return not any(posixpath.basename(word) in WRAPPERS.keys() - PLAIN_WRAPPERS for word in before)
+
+    @cached_property
+    def moves(self) -> list[Node]:
+        return [c for c in self.commands if (self.words(c) or [""])[0] in {"cd", "pushd", "popd"}]
+
+    def move_target(self) -> str:
+        """The folder of the one `cd`. Empty when there is none, more than one, or an unclear one."""
+        if self.root.has_error or self.runs_text or "CDPATH" in self.source or len(self.moves) != 1:
+            return ""
+        if not self.is_plain(self.moves[0]):
+            return ""
+        words = self.words(self.moves[0])
+        return words[1] if words[0] == "cd" and len(words) == 2 and is_literal(words[1]) else ""
+
+    def entered(self, command: Node) -> str:
+        """The folder X when the command is in `cd X && ... && command`, and nothing else changes the folder."""
+        target, node = self.move_target() if self.is_plain(command) else "", command
+        while target and node.parent is not None and node.parent.type != "function_definition":
+            parent = node.parent
+            if parent.type == "list" and parent.named_children[-1] == node and is_and(parent) \
+                    and self.implies_move(parent.named_children[0]):
+                return target
+            node = parent
+        return ""
+
+    def implies_move(self, node: Node) -> bool:
+        """The node can only succeed after the one `cd` succeeded, in the same shell."""
+        while node != self.moves[0]:
+            if node.type == "redirected_statement":
+                node = node.named_children[0]
+            elif node.type == "list" and is_and(node):
+                if node.named_children[-1] == self.moves[0]:
+                    return True
+                node = node.named_children[0]
+            else:
+                return False
+        return True
+
+    def repo_folders(self, command: Node) -> list[str]:
+        """Each folder in which a git command can run. Empty: not known."""
+        if not self.is_plain(command):
+            return []
+        if not self.moves:
+            return [self.cwd]
+        target = self.move_target()
+        if not target:
+            return []
+        target = posixpath.join(self.cwd, target)
+        # A `cd` that fails, or that runs in a subshell, leaves the shell where it was.
+        return [target] if self.entered(command) else [self.cwd, target]
+
+    @cached_property
+    def branches_stay(self) -> bool:
+        """No part of the command can move a branch or pick another repo after this check."""
+        if self.nested or self.root.has_error or "GIT_" in self.source or ".git/" in self.source:
+            return False
+        if find(self.root, "function_definition") or heredoc_backticks(self.root):
+            return False
+        for redirect in find(self.root, "file_redirect"):
+            if not re.search(r"(?:>&\d|<.*|>\s*(?:/dev/null|/tmp/[\w./-]+))$", text(redirect)) or ".." in text(redirect):
+                return False
+        return all(is_quiet(self.words(command)) for command in self.commands)
+
+
+def heredoc_backticks(root: Node) -> list[str]:
+    """The commands between backticks in here-documents that the shell expands. The parser reads them as plain text."""
+    found = []
+    for document in find(root, "heredoc_redirect"):
+        start = find(document, "heredoc_start")
+        if start and not re.search(r"['\"\\]", text(start[0])):
+            for body in find(document, "heredoc_body"):
+                found += re.findall(r"(?<!\\)`([^`]*)`", text(body))
+    return found
+
+
+def surely_runs(node: Node) -> bool:
+    """The node is a statement of its own, or the first part of a list, and not in the background."""
+    parent = node.parent
+    if parent is not None and parent.type == "variable_assignments":
+        node, parent = parent, parent.parent
+    while parent is not None and parent.type == "list" and parent.named_children[0] == node:
+        node, parent = parent, parent.parent
+    after = node.next_sibling
+    return parent is not None and parent.type == "program" and (after is None or after.type != "&")
+
+
+def split_git(args: list[str]) -> tuple[list[str], bool, str, list[str]]:
+    """The folders of `-C`, whether the other options before the subcommand are harmless, the subcommand, its arguments."""
+    folders, plain = [], True
+    while args and args[0].startswith("-"):
+        flag, *args = args
+        if flag in {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"} and args:
+            path, *args = args
+            if flag == "-C":
+                folders.append(path)
+            else:
+                plain = False
+        elif flag not in {"--no-pager", "-P"}:
+            plain = False
+    return folders, plain, args[0] if args else "", args[1:]
+
+
+def is_quiet(words: list[str]) -> bool:
+    if not words:
+        return True
+    name, *args = words
+    if name == "gh":
+        return args[:1] in (["pr"], ["run"]) and args[1:2] != [] and args[1] in QUIET_GH
+    if name != "git":
+        return name in QUIET
+    _, plain, subcommand, args = split_git(args)
+    flags = [arg for arg in args if arg.startswith("-")]
+    rest = [arg for arg in args if not arg.startswith("-")]
+    if not plain:
+        return False
+    if subcommand == "fetch":
+        return all(flag in QUIET_FETCH for flag in flags) and not any(char in arg for arg in rest for char in ":+$`")
+    if subcommand == "worktree":
+        return rest[:1] in (["list"], ["remove"], ["prune"])
+    if subcommand == "remote":
+        return rest[:1] in ([], ["show"], ["prune"], ["get-url"])
+    if subcommand == "push":
+        return rest[:1] == ["origin"]
+    if subcommand in {"checkout", "switch"}:
+        return all(flag in {"-q", "--quiet", "--detach"} for flag in flags)
+    if subcommand == "branch":
+        return all(QUIET_BRANCH.fullmatch(flag) for flag in flags)
+    return subcommand in QUIET_GIT
+
+
+def safe_cleanup_target(target: str, folder: str) -> bool:
+    # One list such as /tmp/work/{old,new} at the end is several targets.
+    listed = re.fullmatch(r"([^{}]*)\{(\.?[\w@+-][\w.@+-]*(?:,\.?[\w@+-][\w.@+-]*)+)\}", target)
+    if listed:
+        return all(safe_cleanup_target(listed[1] + item, folder) for item in listed[2].split(","))
+    if any(char in target for char in "$`*?[{") or target.startswith("~") or ".." in target.split("/"):
         return False
     path = posixpath.normpath(target)
-    return path.startswith(("/tmp/", "/var/tmp/")) or (
-        not path.startswith("/") and path.split("/")[0] in BUILD_DIRS
-    )
+    if not path.startswith("/") and path.split("/")[0] in BUILD_DIRS:
+        return True
+    return posixpath.normpath(posixpath.join(folder, path)).startswith(("/tmp/", "/var/tmp/"))
 
 
 def short_flags(args: list[str]) -> set[str]:
     return set("".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--")))
 
 
-def check_words(words: list[str], depth: int) -> str:
-    words = unwrap(words)
-    if not words:
-        return ""
-    executable, *args = words
-    executable = posixpath.basename(executable)
-    if executable in {"bash", "sh", "zsh", "dash", "ksh"}:
-        for index, arg in enumerate(args):
-            if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:]:
-                if index + 1 < len(args):
-                    return check_destructive(args[index + 1], depth + 1)[1]
-                break
-    if executable == "eval":
-        return check_destructive(" ".join(args), depth + 1)[1]
-    if executable == "rm":
-        flags, targets, options = [], [], True
-        for arg in args:
-            if options and arg == "--":
-                options = False
-            elif options and arg.startswith("-"):
-                flags.append(arg)
-            else:
-                targets.append(arg)
-        short = short_flags(flags)
-        recursive = "--recursive" in flags or bool(short.intersection("rR"))
-        force = "--force" in flags or "f" in short
-        if recursive and force and (not targets or not all(safe_cleanup_target(t) for t in targets)):
-            return "rm -rf includes a target outside recognized temporary/build directories"
-    if executable != "git":
-        return ""
-    while args and args[0].startswith("-"):
-        flag = args.pop(0)
-        if flag in GIT_VALUE_FLAGS and args:
-            args.pop(0)
-    if not args:
-        return ""
-    subcommand, *args = args
+def git(folder: str, *args: str) -> str | None:
+    try:
+        run = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, timeout=3)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    return run.stdout.strip() if run.returncode == 0 else None
+
+
+def adds_nothing(folder: str, branch: str) -> bool:
+    """A merge of the branch into origin/main changes no file: true after a merge and after a squash merge."""
+    base = "refs/remotes/origin/main"
+    tree = git(folder, "rev-parse", "--verify", f"{base}^{{tree}}")
+    merged = git(folder, "merge-tree", "--write-tree", base, f"refs/heads/{branch}")
+    return tree is not None and merged == tree
+
+
+def may_delete_branches(names: list[str], paths: list[str], command: Node, script: Script) -> bool:
+    folders = script.repo_folders(command)
+    for path in paths:
+        folders = [posixpath.join(folder, path) for folder in folders] if is_literal(path) else []
+    return (script.branches_stay and bool(names) and all(map(is_literal, names))
+            and bool(folders) and all(folder.startswith("/") for folder in folders)
+            and all(adds_nothing(folder, name) for folder in folders for name in names))
+
+
+def forces_branch_delete(args: list[str]) -> bool:
+    flags, short = set(args), short_flags(args)
+    return "D" in short or (("d" in short or "--delete" in flags) and ("f" in short or "--force" in flags))
+
+
+def check_git(args: list[str], command: Node, script: Script) -> str:
+    paths, plain, subcommand, args = split_git(args)
     if any(GITHUB_HTTPS.search(arg) for arg in args):
         return "git GitHub HTTPS bypasses SSH identities and 1Password signing"
     option_args = args[:args.index("--")] if "--" in args else args
     flags, short = set(option_args), short_flags(option_args)
+    dry = "--dry-run" in flags or "n" in short
     if subcommand == "reset" and flags.intersection({"--hard", "--merge"}):
         return "git reset discards working tree changes"
     if subcommand == "restore" and (("--staged" not in flags and "S" not in short) or "--worktree" in flags or "W" in short):
-        return "git restore can discard working tree changes"
+        return CHECKOUT.replace("checkout paths discards", "restore can discard")
     if subcommand == "checkout" and ("--" in args or "." in args):
-        return "git checkout paths discards working tree changes"
-    if subcommand == "clean" and ("--force" in flags or "f" in short) and "--dry-run" not in flags and "n" not in short:
+        return CHECKOUT
+    if subcommand == "clean" and ("--force" in flags or "f" in short) and not dry:
         return "git clean -f removes untracked files"
-    if subcommand == "push" and ("--force" in flags or "f" in short or any(a.startswith("+") for a in args)) and "--dry-run" not in flags and "n" not in short:
+    if subcommand == "push" and ("--force" in flags or "f" in short or any(a.startswith("+") for a in args)) and not dry:
         return "git push force can overwrite remote history"
-    if subcommand == "branch" and ("D" in short or (("d" in short or "--delete" in flags) and ("f" in short or "--force" in flags))):
-        return "git branch force-deletes a branch without a merge check"
+    if subcommand == "branch" and forces_branch_delete(option_args):
+        names = [a for a in args if not a.startswith("-")]
+        if not (plain and may_delete_branches(names, paths, command, script)):
+            return BRANCH
     if subcommand == "stash" and args and args[0] in {"drop", "clear"}:
         return "git stash drop/clear deletes saved changes"
-    if subcommand == "rm" and "--cached" not in flags and "--dry-run" not in flags and "n" not in short:
-        return "git rm deletes files from the working tree"
+    if subcommand == "rm" and "--cached" not in flags and not dry:
+        return GIT_RM
     return ""
 
 
-def check_destructive(command: str, depth: int = 0) -> tuple[bool, str]:
+def check_rm(args: list[str], folder: str) -> str:
+    flags, targets, options = [], [], True
+    for arg in args:
+        if options and arg == "--":
+            options = False
+        elif options and arg.startswith("-"):
+            flags.append(arg)
+        else:
+            targets.append(arg)
+    short = short_flags(flags)
+    recursive = "--recursive" in flags or bool(short.intersection("rR"))
+    force = "--force" in flags or "f" in short
+    safe = bool(targets) and all(safe_cleanup_target(target, folder) for target in targets)
+    return RM if recursive and force and not safe else ""
+
+
+def check_command(command: Node, script: Script, depth: int) -> str:
+    words = script.words(command)
+    if not words:
+        return ""
+    executable, *args = words
+    executable = posixpath.basename(executable)
+    if executable in SHELLS:
+        for index, arg in enumerate(args):
+            if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:]:
+                return inspect(args[index + 1], "", depth + 1) if index + 1 < len(args) else ""
+    if executable == "eval":
+        return inspect(" ".join(args), "", depth + 1)
+    if executable == "rm":
+        return check_rm(args, script.entered(command))
+    if executable == "xargs":
+        # The names come from another command, so a forced branch delete cannot be checked.
+        at = next((i for i, arg in enumerate(args) if posixpath.basename(arg) == "git"), len(args))
+        _, _, subcommand, rest = split_git(args[at + 1:])
+        return BRANCH if subcommand == "branch" and forces_branch_delete(rest) else ""
+    return check_git(args, command, script) if executable == "git" else ""
+
+
+def without_quoted_heredocs(source: str) -> str:
+    """The parser misreads some long here-documents. The shell never runs the text of a quoted one, so it can go."""
+    at = 0
+    while match := QUOTED_HEREDOC.search(source, at):
+        at = match.end()
+        end = re.compile(rf"^[ \t]*{match[2]}$", re.M).search(source, at)
+        start = len(source[:match.start()].encode(errors="replace"))
+        tree = PARSER.parse(f"{source[:at]}{match[2]}\n".encode(errors="replace")).root_node
+        # Without this check, `echo "<<'E'"` would hide the real commands of the next lines.
+        real = any(start <= node.start_byte < start + len(match[0]) for node in find(tree, "heredoc_start"))
+        if end and real and not tree.has_error:
+            source = source[:at] + source[end.start():]
+    return source
+
+
+def inspect(source: str, cwd: str, depth: int) -> str:
     if depth > 8:
-        return True, "nested shell command exceeds the guard's inspection limit"
-    reasons: list[str] = []
+        return "nested shell command exceeds the guard's inspection limit"
+    root = PARSER.parse(source.encode(errors="replace")).root_node
+    if root.has_error:
+        source = without_quoted_heredocs(source)
+        root = PARSER.parse(source.encode(errors="replace")).root_node
+    for command in heredoc_backticks(root):
+        reason = inspect(command, "", depth + 1)
+        if reason:
+            return reason
+    script = Script(source, root, cwd, depth > 0)
+    for command in script.commands:
+        reason = check_command(command, script, depth)
+        if reason:
+            return reason
+    return SYNTAX if root.has_error and NAMES_DANGER.search(source) else ""
 
-    class Visitor(bashlex.ast.nodevisitor):
-        def visitcommand(self, node, parts):
-            reason = check_words([part.word for part in parts if part.kind == "word"], depth)
-            if reason:
-                reasons.append(reason)
 
-    try:
-        for tree in bashlex.parse(command):
-            Visitor().visit(tree)
-    except (bashlex.errors.ParsingError, NotImplementedError, ValueError, IndexError, RecursionError):
-        if re.search(r"\b(?:git|rm|eval)\b", command):
-            return True, "cannot inspect this shell syntax; express the operation as a simpler command"
-    return (True, reasons[0]) if reasons else (False, "")
+def check_destructive(command: str, cwd: str = "") -> tuple[bool, str]:
+    reason = inspect(command, cwd, 0)
+    return bool(reason), reason
 
 
 def extract_command(data: dict) -> str:
@@ -332,7 +498,7 @@ def _timeout_handler(signum, frame):
 def main() -> int:
     if hasattr(signal, "SIGALRM"):
         signal.signal(signal.SIGALRM, _timeout_handler)
-        signal.alarm(5)
+        signal.alarm(10)
     try:
         data = json.load(sys.stdin)
         if not isinstance(data, dict):
@@ -342,7 +508,13 @@ def main() -> int:
         return 2
     command = extract_command(data)
     if command:
-        blocked, reason = check_destructive(command)
+        cwd = data.get("cwd")
+        # OpenCode sends no folder. Then a relative path and a branch cannot be checked, and they are refused.
+        try:
+            blocked, reason = check_destructive(command, cwd if isinstance(cwd, str) else "")
+        except Exception as error:  # Any other exit code than 2 would let the command run.
+            blocked = bool(NAMES_DANGER.search(command))
+            reason = f"the git guard failed on this command ({type(error).__name__}). Split it into shorter commands"
         if blocked:
             print(f"BLOCKED: {reason}", file=sys.stderr)
             return 2

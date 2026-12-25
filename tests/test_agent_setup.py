@@ -1,11 +1,12 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["bashlex==0.18", "tomlkit==0.13.3", "PyYAML==6.0.3"]
+# dependencies = ["tree-sitter==0.25.2", "tree-sitter-bash==0.25.1", "tomlkit==0.13.3", "PyYAML==6.0.3"]
 # ///
 """Regression tests for shared agent hooks and local configuration updates."""
 
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import tomlkit
 import yaml
@@ -141,6 +143,79 @@ class GuardTests(unittest.TestCase):
         for command in commands:
             with self.subTest(command=command):
                 self.assertFalse(guard.check_destructive(command)[0])
+
+    def test_shell_grammar_does_not_hide_or_invent_a_command(self):
+        allowed = [
+            "time git status", "for ((i=0;i<3;i++)); do git show HEAD~$i --stat; done",
+            's=$(gh run list); case "$s" in completed*) echo ok;; esac; git log -1',
+            "S=/tmp/work; rm -rf $S/old", "cd /tmp/work && rm -rf out", "rm -rf /tmp/work/{old,new}",
+            "rm -rf dist/{web,api} /tmp/run-2026-12-25T05:30:00",
+        ]
+        refused = [
+            "time git reset --hard", "timeout 5 git reset --hard", "f() { git stash clear; }; f",
+            "case x in x*) git clean -fd;; esac", "cat <<E\n$(git reset --hard)\nE",
+            "S=/tmp/work; read S; rm -rf $S/old", "cd /tmp/work; rm -rf out",
+            "cd /tmp/work && cd /home/user && rm -rf out", "cd /tmp/work || true && rm -rf out",
+            "(cd /tmp/work) && rm -rf out", "cd /tmp/work && rm -rf ~/work", "rm -rf /tmp/work/{..,x}",
+            "S=/tmp/work; bash -c 'rm -rf $S/old'", "S=/tmp/work; S=/home bash -c 'rm -rf $S/user'",
+            "S=/tmp/work; (( S = 0 )); rm -rf $S/old", "S=/tmp/work; builtin read S; rm -rf $S/old",
+            "rm -rf $S/old; S=/tmp/work", r"rm -rf $'/tmp/work/\x2e\x2e/\x2e\x2e/home'",
+            "coproc git reset --hard", "timeout --signal KILL 10 git reset --hard",
+            "coproc NAME { git reset --hard; }", "coproc cd /tmp/work && rm -rf out",
+            "cd /tmp/work && env -C /home/user rm -rf out", "rm -rf /tmp/{,work}", "S=/tmp/work; rm -rf $S:h",
+            "cat <<E\n`git reset --hard`\nE",
+            "echo \"<<'E'\"\ngit reset --hard\nx=${(f)y}\nE", "true && " * 3000 + "git reset --hard",
+        ]
+        for commands, expected in ((allowed, False), (refused, True)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(guard.check_destructive(command, "/home/user")[0], expected)
+
+    def test_forced_branch_delete_needs_the_work_in_origin_main(self):
+        script = """
+        git init -q -b main . && git config user.name test && git config user.email test@example.com
+        git config commit.gpgsign false && echo 1 > a && git add a && git commit -qm start
+        git branch open && git checkout -q -b merged && echo 2 > b && git add b && git commit -qm one
+        git checkout -q open && echo x > c && git add c && git commit -qm open
+        git checkout -q main && git merge -q --squash merged && git commit -qm squash
+        """
+        allowed = ["git branch -D merged", "git fetch origin main && git branch -D merged"]
+        refused = [
+            "git branch -D open", "git branch -D merged open", "git branch -D missing", "git branch -D $B",
+            "git --git-dir=/x branch -D merged", "GIT_DIR=/x git branch -D merged",
+            "git checkout merged && git commit -am x && git checkout main && git branch -D merged",
+            "git update-ref refs/heads/merged open; git branch -D merged", "echo open | xargs git branch -D",
+            "git branch -M open merged && git branch -D merged",
+            "git checkout -B merged open && git checkout main && git branch -D merged",
+            "cp -a /x y; cd y; git branch -D merged", "bash -c 'git branch -D merged'",
+            "env -C /x git branch -D merged", "echo x > $F; git branch -D merged",
+            "git fetch --refmap=+refs/heads/open:refs/heads/merged . open && git branch -D merged",
+            "cat .git/refs/heads/open > .git/refs/heads/merged && git branch -D merged",
+            "cat <<E\n`git branch -M open merged`\nE\ngit branch -D merged",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(["bash", "-ec", script], cwd=directory, check=True, capture_output=True)
+            # origin/main is unknown, then it is known but does not have the work yet.
+            self.assertTrue(guard.check_destructive("git branch -D merged", directory)[0])
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "main~1"], cwd=directory, check=True)
+            self.assertTrue(guard.check_destructive("git branch -D merged", directory)[0])
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "main"], cwd=directory, check=True)
+            for commands, expected in ((allowed, False), (refused, True)):
+                for command in commands:
+                    with self.subTest(command=command):
+                        self.assertEqual(guard.check_destructive(command, directory)[0], expected)
+            # Without a folder, as from OpenCode, the branch cannot be checked.
+            self.assertTrue(guard.check_destructive("git branch -D merged")[0])
+
+    def test_a_failure_of_the_guard_refuses_the_command(self):
+        def fail(*_):
+            raise RecursionError
+
+        for command, expected in (("git status", 2), ("ls", 0)):
+            payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+            with self.subTest(command=command), mock.patch.object(guard, "check_destructive", fail), \
+                    mock.patch.object(sys, "stdin", io.StringIO(payload)), mock.patch.object(sys, "stderr", io.StringIO()):
+                self.assertEqual(guard.main(), expected)
 
     def test_runtime_payloads(self):
         for name, key in [("Bash", "command"), ("bash", "command"), ("shell", "cmd"), ("exec_command", "cmd")]:
