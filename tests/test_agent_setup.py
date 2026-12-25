@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["bashlex==0.18", "tomlkit==0.13.3", "PyYAML==6.0.3"]
+# dependencies = ["tree-sitter==0.25.2", "tree-sitter-bash==0.25.1", "tomlkit==0.13.3", "PyYAML==6.0.3"]
 # ///
 """Regression tests for shared agent hooks and local configuration updates."""
 
@@ -141,6 +141,51 @@ class GuardTests(unittest.TestCase):
         for command in commands:
             with self.subTest(command=command):
                 self.assertFalse(guard.check_destructive(command)[0])
+
+    def test_shell_grammar_does_not_hide_or_invent_a_command(self):
+        allowed = [
+            "time git status", "for ((i=0;i<3;i++)); do git show HEAD~$i --stat; done",
+            's=$(gh run list); case "$s" in completed*) echo ok;; esac; git log -1',
+            "S=/tmp/work; rm -rf $S/old", "cd /tmp/work && rm -rf out",
+        ]
+        refused = [
+            "time git reset --hard", "timeout 5 git reset --hard", "f() { git stash clear; }; f",
+            "case x in x*) git clean -fd;; esac", "cat <<E\n$(git reset --hard)\nE",
+            "S=/tmp/work; read S; rm -rf $S/old", "cd /tmp/work; rm -rf out",
+        ]
+        for commands, expected in ((allowed, False), (refused, True)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(guard.check_destructive(command, "/home/user")[0], expected)
+
+    def test_forced_branch_delete_needs_the_work_in_origin_main(self):
+        script = """
+        git init -q -b main . && git config user.name test && git config user.email test@example.com
+        git config commit.gpgsign false && echo 1 > a && git add a && git commit -qm start
+        git branch open && git checkout -q -b merged && echo 2 > b && git add b && git commit -qm one
+        git checkout -q open && echo x > c && git add c && git commit -qm open
+        git checkout -q main && git merge -q --squash merged && git commit -qm squash
+        """
+        allowed = ["git branch -D merged", "git fetch origin main && git branch -D merged"]
+        refused = [
+            "git branch -D open", "git branch -D merged open", "git branch -D missing", "git branch -D $B",
+            "git --git-dir=/x branch -D merged", "GIT_DIR=/x git branch -D merged",
+            "git checkout merged && git commit -am x && git checkout main && git branch -D merged",
+            "git update-ref refs/heads/merged open; git branch -D merged", "echo open | xargs git branch -D",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(["bash", "-ec", script], cwd=directory, check=True, capture_output=True)
+            # origin/main is unknown, then it is known but does not have the work yet.
+            self.assertTrue(guard.check_destructive("git branch -D merged", directory)[0])
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "main~1"], cwd=directory, check=True)
+            self.assertTrue(guard.check_destructive("git branch -D merged", directory)[0])
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "main"], cwd=directory, check=True)
+            for commands, expected in ((allowed, False), (refused, True)):
+                for command in commands:
+                    with self.subTest(command=command):
+                        self.assertEqual(guard.check_destructive(command, directory)[0], expected)
+            # Without a folder, as from OpenCode, the branch cannot be checked.
+            self.assertTrue(guard.check_destructive("git branch -D merged")[0])
 
     def test_runtime_payloads(self):
         for name, key in [("Bash", "command"), ("bash", "command"), ("shell", "cmd"), ("exec_command", "cmd")]:
