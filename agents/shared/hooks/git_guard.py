@@ -24,12 +24,13 @@ from functools import cached_property
 import tree_sitter_bash
 from tree_sitter import Language, Node, Parser
 
+ANTIGRAVITY = "--antigravity"
 PARSER = Parser(Language(tree_sitter_bash.language()))
 
 BUILD_DIRS = {"node_modules", ".next", "dist", "build", "__pycache__",
               ".pytest_cache", ".mypy_cache", "target", ".gradle", ".cache"}
 GITHUB_HTTPS = re.compile(r"^https://(?:github\.com|gist\.github\.com)(?:[/:?]|$)", re.I)
-NAMES_DANGER = re.compile(r"\b(?:git|rm|eval)\b")
+NAMES_DANGER = re.compile(r"\b(?:git|rm|eval|nuke)\b|--admin\b")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 # Each wrapper with its options that take a value.
 WRAPPERS = {
@@ -39,6 +40,20 @@ WRAPPERS = {
 }
 # These leave the folder and the shell of a command as they are. Each other wrapper can change one of them.
 PLAIN_WRAPPERS = {"command", "noglob", "time"}
+# Commands that start the program named in their arguments, each with its options that take a value.
+LAUNCHERS = {
+    "npx": {"-p", "--package", "-w", "--workspace"}, "pnpx": {"--package"}, "bunx": {"-p", "--package"},
+    "pnpm": {"-C", "--dir", "-F", "--filter", "--package"}, "npm": {"-w", "--workspace", "--prefix", "--package"},
+    "yarn": {"--cwd", "-p", "--package", "workspace"}, "bun": {"--cwd", "-F", "--filter"},
+    "op": {"--env-file", "--environment", "--account", "--config"},
+    "xargs": {"-a", "--arg-file", "-d", "--delimiter", "-E", "-I", "-L", "--max-lines", "-n", "--max-args", "-P",
+              "--max-procs", "-s", "--max-chars"},
+}
+LAUNCH_VERBS = {"exec", "dlx", "run", "x"}
+GH_VALUES = {"-R", "--repo", "-A", "--author-email", "-b", "--body", "-F", "--body-file", "-t", "--subject",
+             "--match-head-commit"}
+GH_ADMIN_FLAG = re.compile(r"--admin(?:=(?:1|t|T|true|True|TRUE))?")
+ALCHEMY_VALUES = {"--profile", "--stage", "--env-file", "--config", "-c"}
 # Commands that run other text in this shell, so they can change any variable and the folder.
 RUNS_TEXT = {"eval", "source", "."}
 
@@ -56,8 +71,8 @@ QUIET_GH = {"view", "list", "status", "checks", "diff", "merge"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z_0-9]*=")
 QUOTED_HEREDOC = re.compile(r"""<<-?[ \t]*(['"])(\w+)\1[^\n]*\n""")
 
-SYNTAX = ("cannot inspect this shell syntax, and the command names git, rm or eval. Put zsh-only syntax such as "
-          "${(f)...} in a script file, and keep the git or rm command on its own")
+SYNTAX = ("cannot inspect this shell syntax, and the command names git, rm, eval, nuke or --admin. Put zsh-only "
+          "syntax such as ${(f)...} in a script file, and keep the named command on its own")
 RM = ("rm -rf includes a target outside recognized temporary/build directories. It may clear a folder below /tmp or a "
       "build folder. Write a /tmp path in full: `rm -rf /tmp/my-work/old`. For any other folder, ask the user")
 BRANCH = ("git branch -D would delete work that origin/main does not have, or this could not be checked. After a squash "
@@ -67,6 +82,11 @@ GIT_RM = ("git rm deletes files from the working tree. If the task asks for this
           "`git add -- <file>`")
 CHECKOUT = ("git checkout paths discards working tree changes. To try the code without a change, copy the file to /tmp "
             "first and copy it back after, or read the old version with `git show <commit>:<path>`")
+
+GH_ADMIN = ("gh pr merge --admin bypasses the required checks and the merge queue. Run `gh pr merge` without --admin after "
+            "the checks pass. If the rules of the branch still refuse it, tell the user")
+NUKE = ("alchemy nuke deletes every resource in the cloud account and ignores the protect policy. Keep the resources and "
+        "ask the user which ones to remove")
 
 
 def text(node: Node) -> str:
@@ -109,6 +129,26 @@ def unwrap(words: list[str]) -> list[str]:
         if wrapper == "coproc" and "{" in words:
             words = words[words.index("{") + 1:]
     return words
+
+
+def launched(words: list[str]) -> list[str]:
+    """The words of the program that a package runner, `op run` or `xargs` starts."""
+    while words and posixpath.basename(words[0]) in LAUNCHERS:
+        values = LAUNCHERS[posixpath.basename(words[0])]
+        words = words[1:]
+        while words and (words[0] in values or words[0] in LAUNCH_VERBS or words[0].startswith("-")):
+            words = words[2 if words[0] in values else 1:]
+        words = unwrap(words)
+    return words
+
+
+def without_values(args: list[str], values: set[str]) -> list[str]:
+    """The arguments without the value of each option in `values`."""
+    return [arg for before, arg in zip(["", *args], args) if before not in values]
+
+
+def subcommands(args: list[str]) -> list[str]:
+    return [arg for arg in args if not arg.startswith("-")][:2]
 
 
 def is_literal(word: str) -> bool:
@@ -416,6 +456,16 @@ def check_rm(args: list[str], folder: str) -> str:
     return RM if recursive and force and not safe else ""
 
 
+def check_gh(args: list[str]) -> str:
+    args = without_values(args, GH_VALUES)
+    return GH_ADMIN if subcommands(args) == ["pr", "merge"] and any(map(GH_ADMIN_FLAG.fullmatch, args)) else ""
+
+
+def check_alchemy(args: list[str]) -> str:
+    names = subcommands(without_values(args, ALCHEMY_VALUES))
+    return NUKE if names[:1] == ["nuke"] or names == ["unsafe", "nuke"] else ""
+
+
 def check_command(command: Node, script: Script, depth: int) -> str:
     words = script.words(command)
     if not words:
@@ -434,7 +484,15 @@ def check_command(command: Node, script: Script, depth: int) -> str:
         # The names come from another command, so a forced branch delete cannot be checked.
         at = next((i for i, arg in enumerate(args) if posixpath.basename(arg) == "git"), len(args))
         _, _, subcommand, rest = split_git(args[at + 1:])
-        return BRANCH if subcommand == "branch" and forces_branch_delete(rest) else ""
+        if subcommand == "branch" and forces_branch_delete(rest):
+            return BRANCH
+    program, *rest = launched(words) or [""]
+    # A package runner accepts a version, as in `npx alchemy@2`.
+    program = posixpath.basename(program).split("@")[0]
+    if program == "gh":
+        return check_gh(rest)
+    if program == "alchemy":
+        return check_alchemy(rest)
     return check_git(args, command, script) if executable == "git" else ""
 
 
@@ -477,6 +535,19 @@ def check_destructive(command: str, cwd: str = "") -> tuple[bool, str]:
     return bool(reason), reason
 
 
+def from_antigravity(data: dict) -> dict:
+    """The Antigravity payload in the shape of the other harnesses."""
+    call = data.get("toolCall")
+    args = call.get("args") if isinstance(call, dict) else None
+    if not isinstance(args, dict):
+        raise ValueError("expected a tool call")
+    folder, own = data.get("cwd"), args.get("Cwd")
+    if isinstance(own, str):
+        folder = posixpath.join(folder if isinstance(folder, str) else "", own)
+    return {"tool_name": "Bash" if call.get("name") == "run_command" else "",
+            "tool_input": {"command": args.get("CommandLine")}, "cwd": folder}
+
+
 def extract_command(data: dict) -> str:
     name = data.get("tool_name") or data.get("tool")
     if name not in {"Bash", "bash", "shell", "exec_command"}:
@@ -490,9 +561,17 @@ def extract_command(data: dict) -> str:
     return command if isinstance(command, str) else ""
 
 
+def refuse(message: str) -> int:
+    """Antigravity runs the command after any exit code but 0, and reads its refusal from stdout."""
+    if ANTIGRAVITY in sys.argv[1:]:
+        print(json.dumps({"decision": "deny", "reason": message}))
+        return 0
+    print(message, file=sys.stderr)
+    return 2
+
+
 def _timeout_handler(signum, frame):
-    print("BLOCKED: git guard timed out inspecting the command", file=sys.stderr)
-    raise SystemExit(2)
+    raise SystemExit(refuse("BLOCKED: git guard timed out inspecting the command"))
 
 
 def main() -> int:
@@ -503,9 +582,10 @@ def main() -> int:
         data = json.load(sys.stdin)
         if not isinstance(data, dict):
             raise ValueError("expected a hook object")
+        if ANTIGRAVITY in sys.argv[1:]:
+            data = from_antigravity(data)
     except (json.JSONDecodeError, ValueError):
-        print("Git guard received an invalid hook payload", file=sys.stderr)
-        return 2
+        return refuse("Git guard received an invalid hook payload")
     command = extract_command(data)
     if command:
         cwd = data.get("cwd")
@@ -516,8 +596,9 @@ def main() -> int:
             blocked = bool(NAMES_DANGER.search(command))
             reason = f"the git guard failed on this command ({type(error).__name__}). Split it into shorter commands"
         if blocked:
-            print(f"BLOCKED: {reason}", file=sys.stderr)
-            return 2
+            return refuse(f"BLOCKED: {reason}")
+    if ANTIGRAVITY in sys.argv[1:]:
+        print("{}")
     return 0
 
 

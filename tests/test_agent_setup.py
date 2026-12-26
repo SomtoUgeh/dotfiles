@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -206,6 +207,79 @@ class GuardTests(unittest.TestCase):
                         self.assertEqual(guard.check_destructive(command, directory)[0], expected)
             # Without a folder, as from OpenCode, the branch cannot be checked.
             self.assertTrue(guard.check_destructive("git branch -D merged")[0])
+
+    def test_admin_merge_and_alchemy_nuke(self):
+        refused = [
+            "gh pr merge 12 --squash --admin", "gh pr merge --admin=true 12", "gh pr merge 12 --admin=1", "gh pr merge 12 --admin=True",
+            "gh pr -R o/r merge 12 --admin",
+            "cd /tmp/x && GH_TOKEN=x gh pr merge 12 --admin", "bash -lc 'gh pr merge 12 --admin'",
+            "echo 12 | xargs gh pr merge --admin", 'echo "$(gh pr merge 12 --admin)"',
+            "alchemy nuke", "alchemy unsafe nuke --yes", "alchemy --profile icb unsafe nuke",
+            "pnpm exec alchemy unsafe nuke", "pnpm --filter api exec alchemy nuke", "npx alchemy@2.0.0 nuke",
+            "bunx alchemy nuke", "./node_modules/.bin/alchemy nuke", "op run -- pnpm exec alchemy nuke",
+            "sudo alchemy nuke",
+            "yarn workspace api alchemy nuke", "xargs -n 1 pnpm -C apps/api alchemy unsafe --stage dev nuke", "alchemy nuke; x=${(f)y}", "gh pr merge 12 --admin; x=${(f)y}",
+        ]
+        allowed = [
+            "echo gh pr merge --admin", "echo 'gh pr merge 12 --admin'", "echo alchemy nuke", 'echo "alchemy unsafe nuke"',
+            "cat <<'E'\ngh pr merge --admin\nalchemy nuke\nE", "rg 'alchemy nuke' docs", "git commit -m 'block alchemy nuke'",
+            "gh pr merge 12 --squash", "gh pr merge 12 --auto", "gh pr merge 12 --admin=false", "gh pr view 12",
+            "gh pr create --title 'refuse gh pr merge --admin'", "alchemy deploy --stage icb_dev",
+            "pnpm exec alchemy plan", "pnpm add alchemy", "echo 12 | xargs gh pr view", "xargs echo alchemy nuke",
+            "git ls-files -z | xargs -0 grep -n -e alchemy -e nuke", "alchemy deploy --stage nuke",
+            "gh pr create --title merge --body '--admin'", "gh pr merge 12 --body '--admin'", "pnpm test -- alchemy nuke",
+        ]
+        for commands, expected in ((refused, True), (allowed, False)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(guard.check_destructive(command, "/home/user")[0], expected)
+
+    def test_antigravity_payload_and_answer(self):
+        hook = json.loads((REPO / "agents/antigravity/hooks.json").read_text())["git-guard"]["PreToolUse"][0]
+        self.assertEqual(hook["matcher"], "run_command")
+        # The command that Antigravity runs, with the hook folder of this checkout.
+        folder = shlex.quote(str(Path(guard.__file__).parent))
+        command_line = hook["hooks"][0]["command"].replace("~/.gemini/hooks", folder)
+
+        def answer(payload):
+            text = payload if isinstance(payload, str) else json.dumps(payload)
+            result = subprocess.run(["sh", "-c", command_line], input=text, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        def call(command, name="run_command", **args):
+            # The prompt can name a refused command. Only the command line counts.
+            return {"toolCall": {"id": "1", "name": name, "args": {"CommandLine": command, **args}}, "cwd": "/home/user",
+                    "hookEventName": "PreToolUse", "lastUserInput": "git reset --hard; alchemy nuke"}
+
+        for command in ("git reset --hard", "gh pr merge 1 --admin", "pnpm exec alchemy unsafe nuke"):
+            with self.subTest(command=command):
+                denied = answer(call(command))
+                self.assertEqual(sorted(denied), ["decision", "reason"])
+                self.assertEqual(denied["decision"], "deny")
+                self.assertTrue(denied["reason"].startswith("BLOCKED: "))
+        for payload in (call("git status"), call("echo gh pr merge --admin"), call("echo alchemy nuke"),
+                        call("git reset --hard", name="view_file")):
+            with self.subTest(payload=payload):
+                self.assertEqual(answer(payload), {})
+        for payload in ("[]", "not json", "{}"):
+            with self.subTest(payload=payload):
+                self.assertEqual(answer(payload)["decision"], "deny")
+
+    def test_antigravity_uses_the_folder_of_the_command(self):
+        def folder(**args):
+            return guard.from_antigravity({"cwd": "/repo", "toolCall": {"name": "run_command", "args": args}})["cwd"]
+
+        self.assertEqual([folder(), folder(Cwd="/other"), folder(Cwd="app")], ["/repo", "/other", "/repo/app"])
+
+    def test_a_timeout_refuses_the_command_in_each_answer_format(self):
+        for options, code in (([], 2), (["--antigravity"], 0)):
+            with self.subTest(options=options), mock.patch.object(sys, "argv", ["git_guard.py", *options]), \
+                    mock.patch.object(sys, "stdout", io.StringIO()) as out, \
+                    mock.patch.object(sys, "stderr", io.StringIO()) as err, self.assertRaises(SystemExit) as stop:
+                guard._timeout_handler(None, None)
+            self.assertEqual(stop.exception.code, code)
+            self.assertIn("timed out", json.loads(out.getvalue())["reason"] if options else err.getvalue())
 
     def test_a_failure_of_the_guard_refuses_the_command(self):
         def fail(*_):

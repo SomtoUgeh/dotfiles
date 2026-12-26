@@ -368,7 +368,8 @@ create_symlink "$AGENTS_DIR/opencode/plugins" "$HOME/.config/opencode/plugins"
 # Antigravity
 mkdir -p "$HOME/.gemini/config" "$HOME/.gemini/hooks"
 create_symlink "$AGENTS_DIR/antigravity/hooks/skills_index.sh" "$HOME/.gemini/hooks/skills-index.sh"
-chmod +x "$HOME/.gemini/hooks/skills-index.sh" 2>/dev/null || true
+create_symlink "$AGENTS_DIR/shared/hooks/git_guard.py" "$HOME/.gemini/hooks/git_guard.py"
+chmod +x "$HOME/.gemini/hooks/skills-index.sh" "$HOME/.gemini/hooks/git_guard.py" 2>/dev/null || true
 agy_dirs=("$HOME/.gemini/config")
 for cfg in "$HOME/.t3/userdata/providers/antigravity"/*/config; do
     [ -d "$cfg" ] || continue
