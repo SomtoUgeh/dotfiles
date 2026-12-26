@@ -1,16 +1,38 @@
 #!/usr/bin/env bash
-# Keep each tool's skill folder to the skills that stay on disk: the p3-stack
-# skills (agents/skills/<name> links into p3-stack) and the slash-only skills
-# (front matter `disable-model-invocation: true`), because a tool runs
-# /<name> only from a skill on disk. Every other skill loads through Executor,
-# from the app `skills` that services/skills-mcp serves.
-# Real folders and links to other places stay, such as aside-browser and
-# boat's own boat and synced folders. Idempotent; install.sh and
-# scripts/boat/link-agent-config.sh run it.
 # Usage: link_skills.sh <agents-dir> <tool skill folder>...
 set -euo pipefail
 skills=$(cd "$1/skills" && pwd)
 shift
+neutral=$HOME/.agents/skills
+claude=$HOME/.claude/skills
+
+migrate_boat() (
+  local source target=$neutral/boat
+  [ ! -L "$neutral" ] && [ ! -L "$target" ] || return 0
+  shopt -s dotglob nullglob
+  for source in "$claude/boat" "$HOME/.codex/skills/boat" "$HOME/.config/opencode/skills/boat"; do
+    [ ! -L "${source%/*}" ] && [ ! -L "$source" ] || continue
+    [ -f "$source/SKILL.md" ] && [ ! -L "$source/SKILL.md" ] || continue
+    if [ ! -e "$target" ]; then
+      mkdir -p "$neutral"
+      mv "$source" "$target"
+      continue
+    fi
+    [ ! "$source" -ef "$target" ] || continue
+    set -- "$source"/*
+    if [ "$#" = 1 ] && [ -f "$target/SKILL.md" ] && [ ! -L "$target/SKILL.md" ] &&
+      cmp -s "$source/SKILL.md" "$target/SKILL.md"; then
+      rm "$source/SKILL.md"
+      rmdir "$source"
+    else
+      echo "link_skills: $source differs from $target; left in place" >&2
+    fi
+  done
+)
+
+standalone() {
+  [ ! -L "$neutral" ] && [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/SKILL.md" ]
+}
 
 slash_only() { # <skill dir>: true when its front matter has disable-model-invocation: true
   [ -f "$1/SKILL.md" ] && awk 'NR == 1 { if ($0 != "---") exit; next }
@@ -37,12 +59,16 @@ for folder in "$@"; do
     rm "$folder"
   fi
   mkdir -p "$folder"
+  if [ "$folder" = "$claude" ]; then migrate_boat; fi
   for t in "$folder"/*; do
     [ -L "$t" ] || continue
     # A broken link goes, and so does a link to a shared skill that is not on disk.
+    name=${t##*/}
     if [ ! -e "$t" ]; then
       rm "$t"
-    elif [ "$(readlink "$t")" = "$skills/$(basename "$t")" ] && ! grep -qxF -- "$(basename "$t")" <<<"$on_disk"; then
+    elif [ ! -f "$t/SKILL.md" ] && [ ! -L "$neutral/$name" ] && [ "$t" -ef "$neutral/$name" ]; then
+      rm "$t"
+    elif [ "$t" -ef "$skills/$name" ] && ! grep -qxF -- "$name" <<<"$on_disk"; then
       rm "$t"
     fi
   done
@@ -52,5 +78,16 @@ for folder in "$@"; do
     if [ -e "$t" ] && [ ! -L "$t" ]; then continue; fi
     ln -sfn "$skills/$name" "$t"
   done <<<"$on_disk"
-  echo "link_skills: $folder has $count skills on disk; the others load through Executor"
+  total=$count
+  case "$folder" in
+    "$claude"|"$HOME/.gemini/config/skills"|"$HOME/.t3/userdata/providers/antigravity/"*/config/skills)
+      for s in "$neutral"/*; do
+        standalone "$s" || continue
+        t=$folder/${s##*/}
+        if [ ! -e "$t" ] && [ ! -L "$t" ]; then ln -s "$s" "$t"; fi
+        if [ -L "$t" ] && [ "$t" -ef "$s" ]; then total=$((total + 1)); fi
+      done
+      ;;
+  esac
+  echo "link_skills: $folder has $total skills on disk; the others load through Executor"
 done
