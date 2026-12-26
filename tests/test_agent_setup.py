@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -209,13 +210,15 @@ class GuardTests(unittest.TestCase):
 
     def test_admin_merge_and_alchemy_nuke(self):
         refused = [
-            "gh pr merge 12 --squash --admin", "gh pr merge --admin=true 12", "gh pr -R o/r merge 12 --admin",
+            "gh pr merge 12 --squash --admin", "gh pr merge --admin=true 12", "gh pr merge 12 --admin=1", "gh pr merge 12 --admin=True",
+            "gh pr -R o/r merge 12 --admin",
             "cd /tmp/x && GH_TOKEN=x gh pr merge 12 --admin", "bash -lc 'gh pr merge 12 --admin'",
             "echo 12 | xargs gh pr merge --admin", 'echo "$(gh pr merge 12 --admin)"',
             "alchemy nuke", "alchemy unsafe nuke --yes", "alchemy --profile icb unsafe nuke",
             "pnpm exec alchemy unsafe nuke", "pnpm --filter api exec alchemy nuke", "npx alchemy@2.0.0 nuke",
             "bunx alchemy nuke", "./node_modules/.bin/alchemy nuke", "op run -- pnpm exec alchemy nuke",
-            "sudo alchemy nuke", "alchemy nuke; x=${(f)y}", "gh pr merge 12 --admin; x=${(f)y}",
+            "sudo alchemy nuke",
+            "yarn workspace api alchemy nuke", "xargs -n 1 pnpm -C apps/api alchemy unsafe --stage dev nuke", "alchemy nuke; x=${(f)y}", "gh pr merge 12 --admin; x=${(f)y}",
         ]
         allowed = [
             "echo gh pr merge --admin", "echo 'gh pr merge 12 --admin'", "echo alchemy nuke", 'echo "alchemy unsafe nuke"',
@@ -223,6 +226,8 @@ class GuardTests(unittest.TestCase):
             "gh pr merge 12 --squash", "gh pr merge 12 --auto", "gh pr merge 12 --admin=false", "gh pr view 12",
             "gh pr create --title 'refuse gh pr merge --admin'", "alchemy deploy --stage icb_dev",
             "pnpm exec alchemy plan", "pnpm add alchemy", "echo 12 | xargs gh pr view", "xargs echo alchemy nuke",
+            "git ls-files -z | xargs -0 grep -n -e alchemy -e nuke", "alchemy deploy --stage nuke",
+            "gh pr create --title merge --body '--admin'", "gh pr merge 12 --body '--admin'", "pnpm test -- alchemy nuke",
         ]
         for commands, expected in ((refused, True), (allowed, False)):
             for command in commands:
@@ -232,11 +237,13 @@ class GuardTests(unittest.TestCase):
     def test_antigravity_payload_and_answer(self):
         hook = json.loads((REPO / "agents/antigravity/hooks.json").read_text())["git-guard"]["PreToolUse"][0]
         self.assertEqual(hook["matcher"], "run_command")
-        options = hook["hooks"][0]["command"].split("git_guard.py")[1].split()
+        # The command that Antigravity runs, with the hook folder of this checkout.
+        folder = shlex.quote(str(Path(guard.__file__).parent))
+        command_line = hook["hooks"][0]["command"].replace("~/.gemini/hooks", folder)
 
         def answer(payload):
             text = payload if isinstance(payload, str) else json.dumps(payload)
-            result = subprocess.run([sys.executable, guard.__file__, *options], input=text, text=True, capture_output=True)
+            result = subprocess.run(["sh", "-c", command_line], input=text, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
 

@@ -40,8 +40,20 @@ WRAPPERS = {
 }
 # These leave the folder and the shell of a command as they are. Each other wrapper can change one of them.
 PLAIN_WRAPPERS = {"command", "noglob", "time"}
-# Commands that start the program named in their arguments.
-LAUNCHERS = {"npx", "pnpx", "bunx", "pnpm", "npm", "yarn", "bun", "op", "xargs"}
+# Commands that start the program named in their arguments, each with its options that take a value.
+LAUNCHERS = {
+    "npx": {"-p", "--package", "-w", "--workspace"}, "pnpx": {"--package"}, "bunx": {"-p", "--package"},
+    "pnpm": {"-C", "--dir", "-F", "--filter", "--package"}, "npm": {"-w", "--workspace", "--prefix", "--package"},
+    "yarn": {"--cwd", "-p", "--package", "workspace"}, "bun": {"--cwd", "-F", "--filter"},
+    "op": {"--env-file", "--environment", "--account", "--config"},
+    "xargs": {"-a", "--arg-file", "-d", "--delimiter", "-E", "-I", "-L", "--max-lines", "-n", "--max-args", "-P",
+              "--max-procs", "-s", "--max-chars"},
+}
+LAUNCH_VERBS = {"exec", "dlx", "run", "x"}
+GH_VALUES = {"-R", "--repo", "-A", "--author-email", "-b", "--body", "-F", "--body-file", "-t", "--subject",
+             "--match-head-commit"}
+GH_ADMIN_FLAG = re.compile(r"--admin(?:=(?:1|t|T|true|True|TRUE))?")
+ALCHEMY_VALUES = {"--profile", "--stage", "--env-file", "--config", "-c"}
 # Commands that run other text in this shell, so they can change any variable and the folder.
 RUNS_TEXT = {"eval", "source", "."}
 
@@ -117,6 +129,26 @@ def unwrap(words: list[str]) -> list[str]:
         if wrapper == "coproc" and "{" in words:
             words = words[words.index("{") + 1:]
     return words
+
+
+def launched(words: list[str]) -> list[str]:
+    """The words of the program that a package runner, `op run` or `xargs` starts."""
+    while words and posixpath.basename(words[0]) in LAUNCHERS:
+        values = LAUNCHERS[posixpath.basename(words[0])]
+        words = words[1:]
+        while words and (words[0] in values or words[0] in LAUNCH_VERBS or words[0].startswith("-")):
+            words = words[2 if words[0] in values else 1:]
+        words = unwrap(words)
+    return words
+
+
+def without_values(args: list[str], values: set[str]) -> list[str]:
+    """The arguments without the value of each option in `values`."""
+    return [arg for before, arg in zip(["", *args], args) if before not in values]
+
+
+def subcommands(args: list[str]) -> list[str]:
+    return [arg for arg in args if not arg.startswith("-")][:2]
 
 
 def is_literal(word: str) -> bool:
@@ -425,12 +457,13 @@ def check_rm(args: list[str], folder: str) -> str:
 
 
 def check_gh(args: list[str]) -> str:
-    merges = "pr" in args and "merge" in args[args.index("pr"):]
-    return GH_ADMIN if merges and {"--admin", "--admin=true"}.intersection(args) else ""
+    args = without_values(args, GH_VALUES)
+    return GH_ADMIN if subcommands(args) == ["pr", "merge"] and any(map(GH_ADMIN_FLAG.fullmatch, args)) else ""
 
 
 def check_alchemy(args: list[str]) -> str:
-    return NUKE if "nuke" in args else ""
+    names = subcommands(without_values(args, ALCHEMY_VALUES))
+    return NUKE if names[:1] == ["nuke"] or names == ["unsafe", "nuke"] else ""
 
 
 def check_command(command: Node, script: Script, depth: int) -> str:
@@ -453,15 +486,13 @@ def check_command(command: Node, script: Script, depth: int) -> str:
         _, _, subcommand, rest = split_git(args[at + 1:])
         if subcommand == "branch" and forces_branch_delete(rest):
             return BRANCH
-    if executable in LAUNCHERS:
-        # A package runner accepts a version, as in `npx alchemy@2`.
-        names = [posixpath.basename(arg).split("@")[0] for arg in args]
-        at = next((i for i, name in enumerate(names) if name in {"gh", "alchemy", "echo", "printf"}), len(args))
-        executable, args = names[at] if at < len(args) else "", args[at + 1:]
-    if executable == "gh":
-        return check_gh(args)
-    if executable == "alchemy":
-        return check_alchemy(args)
+    program, *rest = launched(words) or [""]
+    # A package runner accepts a version, as in `npx alchemy@2`.
+    program = posixpath.basename(program).split("@")[0]
+    if program == "gh":
+        return check_gh(rest)
+    if program == "alchemy":
+        return check_alchemy(rest)
     return check_git(args, command, script) if executable == "git" else ""
 
 
