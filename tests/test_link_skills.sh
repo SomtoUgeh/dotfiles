@@ -62,6 +62,65 @@ ln -s "$fixture/elsewhere" "$HOME/other"
 link "$HOME/other" 2>&1 | grep -q 'left as it is'
 is_link_to "$HOME/other" "$fixture/elsewhere"
 
+neutral=$HOME/.agents/skills
+codex=$HOME/.codex/skills
+opencode=$HOME/.config/opencode/skills
+gemini=$HOME/.gemini/config/skills
+t3=$HOME/.t3/userdata/providers/antigravity
+targets=("$t" "$gemini" "$t3/one/config/skills" "$t3/two/config/skills")
+mkdir -p "$neutral"/{local,empty,own,aside-browser} "$t/boat" "$codex/boat" "$opencode/boat"
+touch "$neutral"/{local,own,aside-browser}/SKILL.md "$A/skills/alpha/SKILL.md"
+ln -s "$A/skills/alpha" "$neutral/alias"
+touch "$fixture/elsewhere/own/SKILL.md"
+ln -s "$fixture/elsewhere/own" "$neutral/external"
+ln -s "$neutral/external" "$t/external"
+ln -s ../../.agents/skills/local "$t/local"
+printf '%s\n' --- 'name: sandbox' --- >"$t/boat/SKILL.md"
+cp "$t/boat/SKILL.md" "$codex/boat/"
+cp "$t/boat/SKILL.md" "$opencode/boat/"
+sync_skills() { link "$neutral" "$t" "$opencode" "${targets[@]:1}" >/dev/null; }
+sync_skills
+[ ! -L "$neutral/boat" ]
+grep -qx 'name: sandbox' "$neutral/boat/SKILL.md"
+for folder in "${targets[@]}"; do
+  [ "$folder/local" -ef "$neutral/local" ]
+  is_link_to "$folder/boat" "$neutral/boat"
+  is_link_to "$folder/cmd" "$A/skills/cmd"
+  for name in empty alias alpha notcmd; do
+    [ ! -e "$folder/$name" ]
+    [ ! -L "$folder/$name" ]
+  done
+done
+for folder in "$codex" "$opencode"; do
+  [ ! -e "$folder/boat" ]
+  [ ! -L "$folder/boat" ]
+  [ ! -L "$folder/local" ]
+done
+is_link_to "$t/own" "$fixture/elsewhere/own"
+[ ! -L "$t/aside-browser" ]
+is_link_to "$t/external" "$neutral/external"
+is_link_to "$t/local" ../../.agents/skills/local
+link "$t" | grep -q 'has 5 skills on disk'
+before=$(listing "$t")
+sync_skills
+[ "$before" = "$(listing "$t")" ]
+
+rm "$neutral/local/SKILL.md"
+rm -r "$neutral/own"
+sync_skills
+for folder in "${targets[@]}"; do [ ! -L "$folder/local" ]; done
+[ ! -L "$gemini/own" ]
+is_link_to "$t/own" "$fixture/elsewhere/own"
+
+mkdir "$codex/boat" "$opencode/boat"
+echo edited >"$codex/boat/SKILL.md"
+cp "$neutral/boat/SKILL.md" "$opencode/boat/"
+touch "$opencode/boat/.notes"
+sync_skills 2>"$fixture/conflicts"
+grep -qx edited "$codex/boat/SKILL.md"
+[ -f "$opencode/boat/.notes" ]
+grep -qx 'name: sandbox' "$neutral/boat/SKILL.md"
+
 # Retiring Skillhub: the uninstall runs, the state folder and a pushed
 # checkout go, and a checkout with work that is not pushed stays.
 stubs=$fixture/stubs

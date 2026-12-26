@@ -67,6 +67,9 @@ grep -q 'has 1 skills on disk; the others load through Executor, dotfiles abc123
 # A VM that Skillhub managed: Skillhub takes back its links and hooks, its
 # timer, command, state and checkout go, and the old links of every skill go.
 skillhub_vm
+mkdir -p "$home/.codex/skills/boat"
+echo sandbox >"$home/.codex/skills/boat/SKILL.md"
+rmdir "$claude/boat"
 mkdir -p "$home/.config/opencode"
 ln -s "$skills/alpha" "$claude/alpha"
 ln -s "$home/elsewhere/gamma" "$claude/gamma"
@@ -75,6 +78,10 @@ run
 [ ! -e "$home/.skillhub" ] && [ ! -e "$home/code/personal/skillhub" ] && [ ! -L "$home/.bun/bin/skillhub" ]
 [ ! -e "$units/skillhub-sync.timer" ] && [ ! -e "$units/skillhub-sync.service" ]
 [ ! -L "$claude/alpha" ]
+is_link_to "$claude/boat" "$home/.agents/skills/boat"
+is_link_to "$home/.t3/userdata/providers/antigravity/test-hash/config/skills/boat" "$home/.agents/skills/boat"
+grep -qx sandbox "$home/.gemini/config/skills/boat/SKILL.md"
+[ ! -e "$home/.codex/skills/boat" ]
 is_link_to "$claude/gamma" "$home/elsewhere/gamma"
 is_link_to "$home/.config/opencode/skills/p3one" "$skills/p3one"
 
