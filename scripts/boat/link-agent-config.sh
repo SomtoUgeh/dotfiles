@@ -82,6 +82,7 @@ uv run -q --script "$D/scripts/sync_agent_config.py"
 
 # Antigravity (CLI ~/.gemini/config plus any T3 provider config directories)
 link "$A/antigravity/hooks/skills_index.sh" "$HOME/.gemini/hooks/skills-index.sh"
+link "$A/shared/hooks/git_guard.py" "$HOME/.gemini/hooks/git_guard.py"
 for cfg in "${agy_dirs[@]}"; do
   link "$A/antigravity/GEMINI.md" "$cfg/GEMINI.md"
   link "$A/shared/ETHOS.md" "$cfg/ETHOS.md"

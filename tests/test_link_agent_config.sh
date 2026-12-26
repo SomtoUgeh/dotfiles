@@ -24,7 +24,7 @@ ln -s ../../../p3-stack/skills/p3one "$skills/p3one"
 cp "$root/scripts/boat/link-agent-config.sh" "$dotfiles/scripts/boat/"
 cp "$root/scripts/link_skills.sh" "$root/scripts/retire_skillhub.sh" "$root/scripts/skill-fetch" "$dotfiles/scripts/"
 cp "$root/agents/shared/AGENTS.md" "$root/agents/shared/ETHOS.md" "$dotfiles/agents/shared/"
-cp "$root/agents/shared/hooks/skills_index.sh" "$dotfiles/agents/shared/hooks/"
+cp "$root/agents/shared/hooks/skills_index.sh" "$root/agents/shared/hooks/git_guard.py" "$dotfiles/agents/shared/hooks/"
 cp -a "$root/agents/antigravity" "$dotfiles/agents/"
 # git status and git log print nothing: a skillhub checkout counts as pushed.
 printf '%s\n' '#!/bin/sh' 'case "$*" in *rev-parse*) echo abc1234 ;; esac' >"$stubs/git"
@@ -52,6 +52,11 @@ is_link_to "$home/.agents/skills/p3one" "$skills/p3one"
 is_link_to "$home/.local/bin/skill-fetch" "$dotfiles/scripts/skill-fetch"
 is_link_to "$home/.claude/hooks/skills-index.sh" "$dotfiles/agents/shared/hooks/skills_index.sh"
 is_link_to "$home/.gemini/hooks/skills-index.sh" "$dotfiles/agents/antigravity/hooks/skills_index.sh"
+is_link_to "$home/.gemini/hooks/git_guard.py" "$dotfiles/agents/shared/hooks/git_guard.py"
+# Each hook that Antigravity runs is a file that this script linked.
+jq -r '.. | .command? // empty' "$home/.gemini/config/hooks.json" | grep -o '~/[^ ]*' >"$fixture/hooks"
+[ "$(wc -l <"$fixture/hooks")" -eq 2 ]
+while read -r hook; do [ -x "$home/${hook#\~/}" ]; done <"$fixture/hooks"
 for cfg in "$home/.gemini/config" "$home/.t3/userdata/providers/antigravity/test-hash/config"; do
   is_link_to "$cfg/GEMINI.md" "$dotfiles/agents/antigravity/GEMINI.md"
   is_link_to "$cfg/ETHOS.md" "$dotfiles/agents/shared/ETHOS.md"

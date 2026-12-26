@@ -10,7 +10,7 @@ Agent configuration for Claude Code, Codex, OpenCode, Antigravity, Grok Build, a
   agents. `CLAUDE.md` symlinks to shared instructions.
 - `codex/`: Codex instructions, config, and TOML agents.
 - `opencode/`: OpenCode instructions, config, commands, and agents.
-- `antigravity/`: Antigravity `GEMINI.md` (symlinked to shared instructions), `hooks.json`, and `SessionStart` Executor skills index hook.
+- `antigravity/`: Antigravity `GEMINI.md` (symlinked to shared instructions), and `hooks.json` with the `SessionStart` Executor skills index hook and the `PreToolUse` Git guard.
 - `executor/`: local shared MCP gateway setup, migration, verification, and recovery.
 - `skills/`: shared `SKILL.md` packages exposed at `~/.agents/skills`.
 
@@ -134,8 +134,11 @@ Stripe compatibility corrections live in the shared repository and remain in
 force after plugin updates; there is no cache patch to reapply.
 
 The Git guard uses a pinned shell parser through `uv`; it checks literal commands
-and substitutions independently. It is a tripwire, not a sandbox for aliases or
-arbitrary interpreter code. The installer warms its environment before use.
+and substitutions independently. It also refuses `gh pr merge --admin` and
+`alchemy nuke`. Claude Code, Codex, OpenCode and Antigravity run it before each
+shell command. Antigravity ignores a failed hook, so its `hooks.json` passes
+`--antigravity` and the guard answers with a JSON `deny`. The guard is a
+tripwire, not a sandbox for aliases or arbitrary interpreter code. The installer warms its environment before use.
 The shaping hook accepts both file edits and multi-file patch payloads.
 Claude/Grok keep the command unquoted so `${HOME}` expands to an absolute
 path; a wrapping quote makes Grok treat it as relative to `~/.claude/`.
