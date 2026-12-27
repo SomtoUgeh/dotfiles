@@ -92,7 +92,27 @@ else
   cd "\$dst" || exit 1
 fi
 t1=\$(date +%s)
-${BOAT_CHECK_INSTALL} >/tmp/boat-check-install.log 2>&1 || { cat /tmp/boat-check-install.log; exit 1; }
+# boat serves \$HOME from a temporary disk (ascii-lazyfs) and swaps in the real one some minutes
+# after the start. pnpm fails when that happens during a hard link: "os error 18" (another disk) or
+# "os error 2" (file not there). Only these faults get another try. Each try enters the folder again:
+# after the swap, the old working directory is the retired disk, where a retry fails or installs in vain.
+run_install() {
+  cd "\$dst" || return 1
+  ${BOAT_CHECK_INSTALL}
+}
+# pnpm breaks a long message over lines, also inside a path and inside "(os error 18)".
+disk_fault() {
+  tr -d ' \n' </tmp/boat-check-install.log \
+    | grep -oE 'failedto(import|placeimportedfile)"[^"]*(/store/|node_modules/)[^"]*"(to|at)"[^"]*":[A-Za-z-]+\(oserror(2|18)\)' \
+    | grep -oE 'oserror(2|18)' | head -1 | sed 's/oserror/os error /'
+}
+tries=3
+for try in \$(seq \$tries); do
+  run_install >/tmp/boat-check-install.log 2>&1 && break
+  fault=\$(disk_fault)
+  if [ -z "\$fault" ] || [ "\$try" = "\$tries" ]; then cat /tmp/boat-check-install.log; exit 1; fi
+  echo "boat-check: install hit a transient boat disk fault (\$fault); trying again (try \$((try+1)) of \$tries)" >&2
+done
 t2=\$(date +%s)
 echo "boat-check: sync \$((t1-t0))s, install \$((t2-t1))s" >&2
 cd "\$dst/${prefix}"

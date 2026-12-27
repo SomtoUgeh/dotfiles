@@ -88,6 +88,13 @@ on 26 Nov 2026).
   key scoped to the project's environment (`boat api-key create <p>-ci --preset ci --ttl 90d --env <environment id>`).
 - The CLI reads `BOAT_API_KEY`, so the VM's own boat login stays untouched.
 - When boat refuses the start (`rate_limited`, `no_ready_machine`), the command runs locally.
+- boat serves `/home/user` of a check machine from a temporary disk (`ascii-lazyfs`) and swaps in the
+  real one some minutes after the start. When that happens during `pnpm install`, pnpm fails with
+  `os error 18` or `os error 2` on a package file. Only then the install runs again on the same machine,
+  from the folder on the new disk, at most 3 tries. Each retry prints `install hit a transient boat disk
+  fault`: count these lines to see how often it happens. Do not write a retry loop around `boat-check`.
+- Tests: `./tests/test_boat_check.sh` (offline).
+- `vm-setup sync` does not install a changed `boat-check`. Run `vm-setup <p> check` on each VM.
 
 ## New project VM (or a replica)
 
