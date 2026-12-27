@@ -95,7 +95,8 @@ t1=\$(date +%s)
 # boat serves \$HOME from a temporary disk (ascii-lazyfs) and swaps in the real one some minutes
 # after the start. pnpm fails when that happens during a hard link: "os error 18" (another disk) or
 # "os error 2" (file not there). Only these faults get another try. Each try enters the folder again:
-# after the swap, the old working directory is the retired disk, where a retry fails or installs in vain.
+# after the swap, the old working directory is on the retired disk, and a hard link from there to the new
+# disk fails with "os error 18" each time.
 # The ( ) keep an "exit" in the install command from ending this script without the log.
 run_install() (
   cd "\$dst" || exit 1
