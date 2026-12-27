@@ -4,6 +4,8 @@
 # the exit code, the pushed files and the local fallback stay as they are.
 # BOAT_CHECK_SCRIPT=<path> tests another copy of the script.
 set -euo pipefail
+# A git hook sets these, and the git commands below would then change that repository.
+unset "${!GIT_@}"
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 script=${BOAT_CHECK_SCRIPT:-$root/scripts/boat/boat-check}
 fixture=$(mktemp -d)
@@ -98,7 +100,7 @@ missing_file='  ╰─▶ failed to import "/home/user/.local/share/pnpm/store/v
       error 2)'
 
 start "no fault"
-check bash -c 'cat file node_modules/installed; test ! -e stale; exit 5'
+check bash -c 'cat file node_modules/installed && test ! -e stale && exit 5'
 expect 5 1 0
 has 'command exit 5'
 
@@ -112,7 +114,7 @@ done
 
 start "the retry uses the new disk, not the retired one"
 echo "$cross_device" >"$fixture/message.1"; touch "$fixture/swap"
-check bash -c 'cat node_modules/installed file; test ! -e stale'
+check bash -c 'cat node_modules/installed file && test ! -e stale'
 expect 0 2 1
 [ ! -e "$fixture/retired/node_modules" ] || fail "the retry installed on the retired disk"
 
@@ -134,6 +136,7 @@ real_errors=(
   'ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/nope: Not Found - 404'
   'Error: could not read "/home/user/code/personal/icb/pnpm-workspace.yaml": No such file or directory (os error 2)'
   '  ╰─▶ failed to import "/home/user/.local/share/pnpm/store/v11/files/e8/2e" to "/home/user/icb/node_modules/a/package.json": No space left on device (os error 28)'
+  'postinstall: failed to import "/home/user/icb/node_modules/no-such-plugin" to "/home/user/icb/dist/index.js": No such file or directory (os error 2)'
   "node_modules/a postinstall: Error: ENOENT: no such file or directory, open '/home/user/icb/node_modules/a/x.js'"
   'error: lockfile had changes, but lockfile is frozen'
 )
@@ -149,6 +152,15 @@ start "an install command of several parts"
 export TEST_INSTALL='true && fake-install || exit 1'
 check true
 expect 0 1 0
+start "an install command that exits, after a fault"
+echo "$cross_device" >"$fixture/message.1"
+check true
+expect 0 2 1
+start "an install command that exits, after a real error"
+echo ERR_PNPM_FETCH_404 >"$fixture/message.1"
+check echo the-check-ran
+expect 1 1 0
+has ERR_PNPM_FETCH_404; hasnt 'the-check-ran'
 unset TEST_INSTALL
 
 start "boat refuses the start"

@@ -96,14 +96,16 @@ t1=\$(date +%s)
 # after the start. pnpm fails when that happens during a hard link: "os error 18" (another disk) or
 # "os error 2" (file not there). Only these faults get another try. Each try enters the folder again:
 # after the swap, the old working directory is the retired disk, where a retry fails or installs in vain.
-run_install() {
-  cd "\$dst" || return 1
+# The ( ) keep an "exit" in the install command from ending this script without the log.
+run_install() (
+  cd "\$dst" || exit 1
   ${BOAT_CHECK_INSTALL}
-}
+)
+# Only a package file on its way from the pnpm store to node_modules, or inside node_modules, counts.
 # pnpm breaks a long message over lines, also inside a path and inside "(os error 18)".
 disk_fault() {
   tr -d ' \n' </tmp/boat-check-install.log \
-    | grep -oE 'failedto(import|placeimportedfile)"[^"]*(/store/|node_modules/)[^"]*"(to|at)"[^"]*":[A-Za-z-]+\(oserror(2|18)\)' \
+    | grep -oE 'failedto(import"[^"]*store/v[0-9]+/files/[^"]*"to|placeimportedfile"[^"]*node_modules/[^"]*"at)"[^"]*node_modules/[^"]*":[A-Za-z-]+\(oserror(2|18)\)' \
     | grep -oE 'oserror(2|18)' | head -1 | sed 's/oserror/os error /'
 }
 tries=3
