@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: Security guidance and vulnerability review for codebases, APIs, services, CLI tools, libraries, and daemons. Use for security questions, focused reviews, vulnerability research, security audits, or pen tests. Run the complete workflow only for explicit codebase audit or pen-test requests, full/comprehensive/end-to-end reviews, or requested report artifacts.
+description: Security guidance for codebases, APIs, services, CLI tools, libraries, and daemons. Use for a threat model, review of a change, security questions, or an explicitly requested audit. Choose the narrowest applicable mode.
 ---
 
 # Security Audit
@@ -11,10 +11,12 @@ Find vulnerabilities that violate a real trust boundary, then give owners the so
 
 This skill is guidance by default. Loading it does not authorize the complete audit workflow or file creation.
 
+- **Threat model.** Read the owner's design and policy first. Follow [THREAT-MODEL.md](THREAT-MODEL.md) to record the controls a system is meant to provide, the evidence for them and any open decisions.
+- **Review one change.** For a PR, branch, patch or local change, use [DIFF-REVIEW.md](DIFF-REVIEW.md). Check the stated requirements against the exact revisions. Keep the review read-only and stop after the scoped report.
 - **Guidance mode**: For security questions, focused reviews, methodology, triage, or investigation of specific findings, use only the relevant parts of this skill. Do not automatically run all six phases, create an output directory, or write audit artifacts. You may launch focused agents when useful; they return results to the current task.
 - **Full audit mode**: Use the complete workflow when the user explicitly asks to audit or pen-test a codebase, asks for a full, comprehensive, or end-to-end security review, or requests report artifacts. Run all six phases and write the files defined below.
 
-If the request could mean either mode, ask one focused question before creating files or starting the complete workflow.
+Stay in guidance mode when scope is unclear. Ask before creating an unrequested file or starting a wider review.
 
 ## Platform terminology
 
@@ -30,7 +32,7 @@ Use equivalent platform capabilities while preserving role, write-isolation, pro
 
 ## Universal execution safety
 
-These rules apply in both operating modes. Source inspection is read-only. Run target-controlled builds, tests, processes, browsers, emulators, fuzzers, and fixture processing only inside an OS-enforced sandbox that provides all of these controls:
+These rules apply in all modes. Source inspection is read-only. Run target-controlled builds, tests, processes, browsers, emulators, fuzzers, and fixture processing only inside an OS-enforced sandbox that provides all of these controls:
 
 - no external network; use only an isolated loopback namespace when the check needs local client/server traffic;
 - an empty environment populated from an explicit allowlist with safe values, with scratch-local `HOME`, temporary directories, and caches;
