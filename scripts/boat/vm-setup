@@ -193,10 +193,12 @@ put_t3_launcher() {
 # Boat can take longer than five minutes to restore home. Starting early can keep
 # T3's database on the retired mount even after home switches to the real disk.
 # Wait outside home and check the database too: Boat can bind individual open files.
+# Ask the file system in use at the path. findmnt also lists mounts hidden underneath, and Boat can
+# leave its temporary mount (FUSE) under the real disk: T3 then waited forever (icb, 2 Jan 2027).
 mount_ready() {
-  local source
-  source=$(findmnt -n -o SOURCE --target "$1" 2>/dev/null) || return 1
-  case "$source" in ''|*ascii-lazyfs*) return 1 ;; esac
+  local type
+  type=$(stat -f -c %T "$1" 2>/dev/null) || return 1
+  case "$type" in ''|fuse*) return 1 ;; esac
   return 0
 }
 storage_ready() {
@@ -434,6 +436,13 @@ ICB_IGNORE
   fi
 }
 
+# True while boat still serves <path> from its temporary mount (FUSE), or when that cannot be told.
+# sudo: only root can read /var/lib/docker.
+restoring() {
+  case "$(sudo -n stat -f -c %T "$1" 2>/dev/null)" in ''|fuse*) return 0 ;; esac
+  return 1
+}
+
 # Unused unnamed Docker volumes pile up: a throwaway container (mostly a test Postgres) leaves one
 # behind when it goes away without its volume. boat cannot save a VM whose volumes hold millions of
 # files (erivault, 8 Dec 2026: 71 such volumes, 5.9 million files, every save failed for two hours).
@@ -442,8 +451,7 @@ ICB_IGNORE
 # wake: the containers are not all back yet, so their volumes would look unused.
 clean_docker_volumes() {
   have docker || return 0
-  [ "$(findmnt -n -o SOURCE --target "$HOME" 2>/dev/null)" != ascii-lazyfs ] || return 0
-  case "$(findmnt -n -o FSTYPE --target /var/lib/docker/volumes 2>/dev/null)" in fuse*) return 0 ;; esac
+  if restoring "$HOME" || restoring /var/lib/docker/volumes; then return 0; fi
   local vols
   vols=$(timeout 20 docker volume ls -q -f dangling=true 2>/dev/null | grep -E '^[0-9a-f]{64}$' || true)
   [ -n "$vols" ] || return 0
@@ -454,14 +462,11 @@ clean_docker_volumes() {
 # Prune rebuildable version/image/temp bloat that slows Boat hydration and snapshots.
 # Skipped while $HOME is on ascii-lazyfs so cleanup never fights a restore in progress.
 clean_vm_bloat() {
-  [ "$(findmnt -n -o SOURCE --target "$HOME" 2>/dev/null)" != ascii-lazyfs ] || return 0
+  if restoring "$HOME"; then return 0; fi
 
   # Boat saves every tagged Docker image (even unused ones) and ignores .boatignore in /var/lib/docker.
-  if have docker; then
-    case "$(findmnt -n -o FSTYPE --target /var/lib/docker/volumes 2>/dev/null)" in
-      fuse*) ;;
-      *) timeout 120 docker image prune -af --filter "until=168h" >/dev/null 2>&1 || true ;;
-    esac
+  if have docker && ! restoring /var/lib/docker/volumes; then
+    timeout 120 docker image prune -af --filter "until=168h" >/dev/null 2>&1 || true
   fi
 
   # Keep only the active Codex standalone release (each release is ~475 MB).

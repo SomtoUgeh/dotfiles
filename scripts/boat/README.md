@@ -172,8 +172,10 @@ On a cold resume Boat mounts temporary storage (`ascii-lazyfs`) at `/home/user` 
 the disk. This can take longer than five minutes. The T3 launcher checks home and existing SQLite
 files every two seconds, including separate mounts for the database and its write-ahead log. It
 waits if a mount check fails or still shows temporary storage. Starting early can leave the database
-on the retired mount. If startup stalls, check `journalctl -t t3-service-launcher` and Boat's restore
-status. A running launcher does not by itself mean T3 is ready.
+on the retired mount. Boat can also leave the temporary mount under the real disk, so the checks ask
+`stat -f` for the file system in use and not `findmnt`, which lists both. If startup stalls, check
+`journalctl -t t3-service-launcher` and Boat's restore status. A running launcher does not by itself
+mean T3 is ready.
 
 Waking: the Mac's `com.julds.autowake` (`~/.local/bin/julds-autowake`, not in this repo) resumes the
 VMs in `~/.config/boat-vms` that stopped in the last 24 hours (`RECENT_H`) at the start of a session:

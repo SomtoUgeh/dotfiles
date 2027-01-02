@@ -24,7 +24,9 @@ async function fixture(t, options = {}) {
     writeFileSync(join(version, '.install-complete'), `${v}\n`);
     writeFileSync(join(version, 't3'), `#!/bin/sh\nprintf '%s %s\\n' '${v}' "$*" >> "$CLI_LOG"\nprintf '%s\\n' "$T3CODE_HOME" >> "$HOME/cli-home.log"\nif [ "$3" = issue ]; then printf '%s\\n' '{"token":"test-token","sessionId":"test-session"}'; fi\n`, { mode: 0o755 });
   }
-  writeFileSync(join(bin, 'findmnt'), `#!/bin/sh\nfor last do :; done\nif [ "$MOUNT_FAIL" = yes ]; then exit 1; fi\nif [ -n "$LAZY_FILE" ] && [ -f "$LAZY_FILE" ]; then LAZY_PATH=$(cat "$LAZY_FILE"); fi\nif [ -n "$LAZY_PATH" ] && [ "$last" = "$LAZY_PATH" ]; then echo '/dev/source ascii-lazyfs'; else echo '/dev/real ext4'; fi\n` , { mode: 0o755 });
+  // findmnt also lists Boat's temporary mount when it is left under the real disk: it must not block a run.
+  writeFileSync(join(bin, 'findmnt'), "#!/bin/sh\nprintf '%s\\n' 'ascii-lazyfs fuse' '/dev/real ext4'\n", { mode: 0o755 });
+  writeFileSync(join(bin, 'stat'), `#!/bin/sh\nfor last do :; done\nif [ "$MOUNT_FAIL" = yes ]; then exit 1; fi\nif [ -n "$LAZY_FILE" ] && [ -f "$LAZY_FILE" ]; then LAZY_PATH=$(cat "$LAZY_FILE"); fi\nif [ -n "$LAZY_PATH" ] && [ "$last" = "$LAZY_PATH" ]; then echo fuseblk; else echo ext2/ext3; fi\n` , { mode: 0o755 });
   writeFileSync(join(rt, 'service-state.json'), JSON.stringify({ protocol: 4, activeVersion: active }));
   writeFileSync(join(data, 'environment-id'), 'test-environment\n');
   for (const file of ['statev2.sqlite-wal', 'statev2.sqlite-shm', 'server-owner.sqlite', 'server-owner.sqlite-journal']) writeFileSync(join(data, file), '');
@@ -107,7 +109,7 @@ test('unknown mounts and lazy individual database, sidecar, state and lock files
     '../runtime/service-state.json', '../runtime/service-serving.lock-journal', '../runtime/service-launcher.lock']) {
     const c = await fixture(t); blocked(await run(c, undefined, { LAZY_PATH: resolve(c.data, name) }), name);
   }
-  const c = await fixture(t); blocked(await run(c, undefined, { MOUNT_FAIL: 'yes' }), 'findmnt failure');
+  const c = await fixture(t); blocked(await run(c, undefined, { MOUNT_FAIL: 'yes' }), 'mount check failure');
 });
 
 test('server down, wrong environment or wrong version cannot issue a session', async t => {

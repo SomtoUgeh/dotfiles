@@ -47,12 +47,14 @@ class NotReady extends Error {}
 const notReady = (message) => { throw new NotReady(message); };
 const required = (p) => { if (!existsSync(p)) notReady(`missing ${p}`); };
 function mountReady(p) {
-  let source;
+  // The file system in use at p. findmnt also lists Boat's temporary mount (FUSE) when it is left
+  // under the real disk.
+  let type;
   try {
-    source = execFileSync("findmnt", ["-n", "-o", "SOURCE,FSTYPE", "--target", p],
+    type = execFileSync("stat", ["-f", "-c", "%T", p],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3000 }).trim();
   } catch { notReady(`cannot verify mount for ${p}`); }
-  if (!source || source.includes("ascii-lazyfs")) notReady(`temporary or unknown mount for ${p}`);
+  if (!type || type.startsWith("fuse")) notReady(`temporary or unknown mount for ${p}`);
 }
 function storageReady() {
   // Boat can leave individual files bind-mounted to lazyfs after HOME has switched.
@@ -249,7 +251,7 @@ async function prune(threads, headers, initial) {
   try {
     for (const [index, t] of threads.entries()) {
       // Dispatch is over the existing server connection, not a local DB open. Recheck
-      // periodically rather than spawning findmnt for every thread in a large cleanup.
+      // periodically rather than spawning stat for every thread in a large cleanup.
       if (index && (index % 25 === 0 || Date.now() - lastCheck >= 10_000)) {
         await ready(initial);
         lastCheck = Date.now();
