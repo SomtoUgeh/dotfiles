@@ -246,7 +246,8 @@
     "playground@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "paper-desktop@paper": false,
-    "cc-plugin-you-should-know@builtin": true
+    "cc-plugin-you-should-know@builtin": true,
+    "1password@anthropic-plugin-directory": true
   },
   "extraKnownMarketplaces": {
     "paper": {
