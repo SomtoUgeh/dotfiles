@@ -378,7 +378,6 @@ put_boatignore() {
 
 # Editor remote servers and misc regenerable files
 /.zed_server/
-/.orca-remote/
 /.ssh/ascii_sandbox_known_hosts/
 /.xsession-errors*
 /.zcompdump*
