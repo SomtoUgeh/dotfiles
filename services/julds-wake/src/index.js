@@ -50,7 +50,7 @@ async function verifyAccess(req, env) {
 // VMS: "name:sandbox id" pairs. julds uses BOAT_KEY (julds only); the project VMs use BOAT_KEY_VMS
 // (resume + read on those five sandboxes only, key "julds-wake-page-vms").
 const vmList = (env) => (env.VMS || `julds:${env.SANDBOX_ID}`).split(",").map((x) => { const [name, id] = x.trim().split(":"); return { name, id }; });
-const keyFor = (env, id) => (id === env.SANDBOX_ID ? env.BOAT_KEY : env.BOAT_KEY_VMS);
+const keyFor = (env, id) => (id === env.SANDBOX_ID ? env.BOAT_KEY : id === env.ICB_ID ? env.BOAT_KEY_ICB_NEXT : env.BOAT_KEY_VMS);
 
 async function boat(env, id, path = "", init = {}) {
   const r = await fetch(`${BOAT}/${id}${path}`, {
