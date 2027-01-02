@@ -26,7 +26,7 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 const env = (sleeps = "1") => ({
-  JULDS_SLEEPS: sleeps, SANDBOX_ID: "bx_julds", VMS: "julds:bx_julds,icb:bx_icb", T3_RELAY_URL: RELAY,
+  JULDS_SLEEPS: sleeps, SANDBOX_ID: "bx_julds", VMS: "julds:bx_julds,icb:bx_icb", T3_RELAYS: "julds:relay.test",
   BOAT_KEY: "k", BOAT_KEY_VMS: "k2", ALERT_TO: "to@test", ALERT_FROM: "from@test",
   EMAIL: { send: async (m) => { alerts.push(m.subject); } },
 });
