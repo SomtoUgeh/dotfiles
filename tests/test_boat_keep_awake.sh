@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs scripts/boat/boat-keep-awake and the T3 launcher from vm-setup against stand-ins for boat,
-# who, top and findmnt. Checks when the VM counts as busy (boat's deadline moves) and when it does
+# who, top and stat. Checks when the VM counts as busy (boat's deadline moves) and when it does
 # not, and that the launcher waits for boat's disk swap outside of the home folder.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -156,16 +156,22 @@ cat >"$home/.t3/runtime/versions/1.2.3/t3" <<S
 echo "t3 \$* in \$(pwd -P)" >"$fixture/t3-started"
 echo "t3 says hello"
 S
+# findmnt lists boat's temporary mount also after the swap, when boat leaves it under the real disk.
+# A launcher that reads this list never starts T3.
+cat >"$bin/findmnt" <<'S'
+#!/bin/sh
+printf '%s\n' ascii-lazyfs '/dev/vda1[/home/user]'
+S
 # The swap: the temporary mount goes away, with the log that systemd opened on it.
-cat >"$bin/findmnt" <<S
+cat >"$bin/stat" <<S
 #!/bin/sh
 pwd -P >>"$fixture/waited-in"
 n=\$(cat "$fixture/swap-in" 2>/dev/null || echo 0)
-if [ "\$n" -gt 0 ]; then echo \$(( n - 1 )) >"$fixture/swap-in"; echo ascii-lazyfs; exit; fi
+if [ "\$n" -gt 0 ]; then echo \$(( n - 1 )) >"$fixture/swap-in"; echo fuseblk; exit; fi
 [ ! -e "$home/boot.log" ] || [ -e "$home/boot.log.retired" ] || { mv "$home/boot.log" "$home/boot.log.retired"; : >"$home/boot.log"; }
-echo /dev/vda1
+echo ext2/ext3
 S
-chmod +x "$bin/findmnt" "$home/.t3/runtime/versions/1.2.3/t3"
+chmod +x "$bin/findmnt" "$bin/stat" "$home/.t3/runtime/versions/1.2.3/t3"
 echo 2 >"$fixture/swap-in"
 started=$(date +%s)
 (cd "$home" && HOME=$home PATH="$bin:$PATH" bash "$fixture/launcher" --flag >>"$home/boot.log" 2>&1)
@@ -194,19 +200,19 @@ n=$(cat "$CASE_DIR/polls")
 [ "$n" -lt 170 ] || { kill -TERM "$PPID"; exit 1; }
 echo $((n + 1)) >"$CASE_DIR/polls"
 S
-cat >"$bin/findmnt" <<'S'
+cat >"$bin/stat" <<'S'
 #!/bin/sh
 for target do :; done
 n=$(cat "$CASE_DIR/polls")
-if [ "$n" -lt 155 ]; then echo ascii-lazyfs; exit 0; fi
+if [ "$n" -lt 155 ]; then echo fuseblk; exit 0; fi
 case "$n:$target" in
   155:"$HOME") exit 1 ;;
   156:"$HOME") exit 0 ;;
-  157:*/statev2.sqlite|158:*/statev2.sqlite-wal) echo "ascii-lazyfs[/file]" ;;
-  *) echo '/dev/vda1[/home]' ;;
+  157:*/statev2.sqlite|158:*/statev2.sqlite-wal) echo fuseblk ;;
+  *) echo ext2/ext3 ;;
 esac
 S
-chmod +x "$bin/sleep" "$bin/findmnt"
+chmod +x "$bin/sleep" "$bin/stat"
 rm -f "$fixture/t3-started"; echo 0 >"$fixture/polls"
 (cd "$home" && CASE_DIR="$fixture" HOME=$home PATH="$bin:$PATH" bash "$fixture/launcher" >/dev/null)
 [ "$(cat "$fixture/polls")" = 159 ] || fail "launcher: started before storage was confirmed ready"
