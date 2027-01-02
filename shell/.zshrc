@@ -290,3 +290,8 @@ export PATH="$PATH:/Users/somto/.lmstudio/bin"
 
 # Added by Antigravity CLI installer
 export PATH="/Users/somto/.local/bin:$PATH"
+
+# >>> vercel ai-gateway >>>
+# Managed by `vercel ai-gateway setup` — safe to remove this block.
+export AI_GATEWAY_API_KEY="$(/usr/bin/security find-generic-password -s 'Vercel AI Gateway' -a 'vercel-ai-gateway' -w 2>/dev/null)"
+# <<< vercel ai-gateway <<<
